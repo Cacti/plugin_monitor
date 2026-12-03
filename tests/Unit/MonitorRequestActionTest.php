@@ -62,3 +62,23 @@ it('routes the monitor.php dispatcher through the method check', function () {
 	expect($contents)->toContain('switch (monitorRequestAction()) {')
 		->and($contents)->not->toContain("switch (get_nfilter_request_var('action'))");
 });
+
+it('keeps registered status filters in request order', function () {
+	$previous = $GLOBALS['monitor_events'] ?? null;
+	$GLOBALS['monitor_events'] = ['down' => 'Down', 'up' => 'Up'];
+	try {
+		test_set_request(['events' => ' up , unknown,down ']);
+		expect(monitorGetSelectedEvents())->toBe(['up', 'down']);
+	} finally {
+		$GLOBALS['monitor_events'] = $previous;
+	}
+});
+
+it('normalizes numeric device template filters', function ($raw, array $expected) {
+	test_set_request(['template' => $raw]);
+	expect(monitorGetSelectedTemplates())->toBe($expected);
+})->with([
+	'comma separated' => [' 03,none, 5, -1', ['3', '5']],
+	'multiple selection' => [[' 1', '2 ', ''], ['1', '2']],
+	'all templates' => ['', []],
+]);
