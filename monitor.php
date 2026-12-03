@@ -146,9 +146,7 @@ $maxchars = 12;
 
 $_SESSION['names'] = 0;
 
-if (!isset($_SESSION['monitor_muted_hosts'])) {
-	$_SESSION['monitor_muted_hosts'] = [];
-}
+$_SESSION['monitor_muted_hosts'] ??= [];
 
 include_once __DIR__ . '/includes/functions.php';
 include_once __DIR__ . '/includes/render.php';

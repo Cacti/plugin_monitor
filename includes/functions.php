@@ -286,9 +286,9 @@ function monitorEventFilterSql(array $events): string {
 		return '';
 	}
 
-	$thold_ids     = (isset($thold_hosts) && cacti_sizeof($thold_hosts)) ? implode(',', array_map('intval', $thold_hosts)) : '0';
-	$servcheck_ids = (isset($servcheck_hosts) && cacti_sizeof($servcheck_hosts)) ? implode(',', array_map('intval', $servcheck_hosts)) : '0';
-	$muted         = (isset($_SESSION['monitor_muted_hosts']) && cacti_sizeof($_SESSION['monitor_muted_hosts'])) ? implode(',', array_map('intval', $_SESSION['monitor_muted_hosts'])) : '0';
+	$thold_ids     = (isset($thold_hosts) && cacti_sizeof($thold_hosts)) ? implode(',', array_map(intval(...), $thold_hosts)) : '0';
+	$servcheck_ids = (isset($servcheck_hosts) && cacti_sizeof($servcheck_hosts)) ? implode(',', array_map(intval(...), $servcheck_hosts)) : '0';
+	$muted         = (isset($_SESSION['monitor_muted_hosts']) && cacti_sizeof($_SESSION['monitor_muted_hosts'])) ? implode(',', array_map(intval(...), $_SESSION['monitor_muted_hosts'])) : '0';
 
 	$map = [
 		'down'         => "(h.status = 1 AND h.id NOT IN ($muted))",
@@ -387,9 +387,7 @@ function renderWhereJoin(string &$sql_where, string &$sql_join): void {
 			$tpls = explode(',', (string) $tpl_raw);
 		}
 
-		$tpls = array_map('intval', array_filter(array_map('trim', $tpls), static function ($t) {
-			return ctype_digit((string) $t);
-		}));
+		$tpls = array_map(intval(...), array_filter(array_map(trim(...), $tpls), static fn($t) => ctype_digit((string) $t)));
 
 		if (cacti_sizeof($tpls)) {
 			$awhere .= ($awhere == '' ? '' : ' AND ') . 'h.host_template_id IN (' . implode(',', $tpls) . ')';
@@ -404,7 +402,7 @@ function renderWhereJoin(string &$sql_where, string &$sql_join): void {
 	} elseif ($events_raw === '' || $events_raw === null) {
 		$events = [];
 	} else {
-		$events = array_map('trim', explode(',', (string) $events_raw));
+		$events = array_map(trim(...), explode(',', (string) $events_raw));
 	}
 
 	$event_sql = monitorEventFilterSql($events);

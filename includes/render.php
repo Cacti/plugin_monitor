@@ -343,9 +343,7 @@ function renderSite(): string {
 		foreach ($hosts as $host) {
 			$gid = (string) $host['site_id'];
 
-			if (!isset($groups[$gid])) {
-				$groups[$gid] = ['label' => $host['site_name'], 'hosts' => []];
-			}
+			$groups[$gid] ??= ['label' => $host['site_name'], 'hosts' => []];
 
 			$groups[$gid]['hosts'][] = $host;
 		}
@@ -450,9 +448,7 @@ function renderTemplate(): string {
 			$gid   = (string) $host['host_template_id'];
 			$label = $host['host_template_name'] != '' ? $host['host_template_name'] : __('Non-Templated Devices', 'monitor');
 
-			if (!isset($groups[$gid])) {
-				$groups[$gid] = ['label' => $label, 'hosts' => []];
-			}
+			$groups[$gid] ??= ['label' => $label, 'hosts' => []];
 
 			$groups[$gid]['hosts'][] = $host;
 		}
@@ -735,9 +731,7 @@ function monitorRenderTreeCards(array $tree_list): string {
 			foreach ($hosts as $host) {
 				$gid = 'tree_' . $host['graph_tree_id'];
 
-				if (!isset($groups[$gid])) {
-					$groups[$gid] = ['label' => $host['graph_tree_name'], 'hosts' => []];
-				}
+				$groups[$gid] ??= ['label' => $host['graph_tree_name'], 'hosts' => []];
 
 				$groups[$gid]['hosts'][] = $host;
 			}
@@ -778,9 +772,7 @@ function monitorRenderTreeCards(array $tree_list): string {
 
 	// Default-order the tree cards by device count (busiest first); any saved
 	// drag order the user set still wins in monitorRenderGroupCards().
-	uasort($groups, static function (array $a, array $b): int {
-		return cacti_sizeof($b['hosts']) <=> cacti_sizeof($a['hosts']);
-	});
+	uasort($groups, static fn(array $a, array $b): int => cacti_sizeof($b['hosts']) <=> cacti_sizeof($a['hosts']));
 
 	return monitorRenderGroupCards('tree', $groups, $maxlen);
 }
