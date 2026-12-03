@@ -468,7 +468,7 @@ function monitorGetSelectedEvents(): array {
 		$keys = explode(',', (string) $raw);
 	}
 
-	$keys = array_map('trim', $keys);
+	$keys = array_map(trim(...), $keys);
 
 	return array_values(array_intersect($keys, array_keys($monitor_events)));
 }
@@ -494,11 +494,9 @@ function monitorGetSelectedTemplates(): array {
 		$keys = explode(',', (string) $raw);
 	}
 
-	$keys = array_filter(array_map('trim', $keys), static function ($k) {
-		return ctype_digit((string) $k);
-	});
+	$keys = array_filter(array_map(trim(...), $keys), static fn($k) => ctype_digit((string) $k));
 
-	return array_values(array_map('strval', array_map('intval', $keys)));
+	return array_values(array_map(strval(...), array_map(intval(...), $keys)));
 }
 
 /**
@@ -1637,7 +1635,7 @@ function monitorPanelServiceChecks(array $host, array $config): string {
 	$rows = '';
 
 	foreach ($tests as $t) {
-		$never_run = ($t['check_time'] == '' || substr((string) $t['check_time'], 0, 4) === '0000');
+		$never_run = ($t['check_time'] == '' || str_starts_with((string) $t['check_time'], '0000'));
 
 		if ($t['enabled'] == '') {
 			$cls   = 'deviceUnmonitored';

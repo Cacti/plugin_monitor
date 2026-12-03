@@ -328,7 +328,7 @@ function monitor_check_upgrade() {
 
 	$info    = plugin_monitor_version();
 	$current = $info['version'];
-	$old     = db_fetch_cell_prepared('SELECT version FROM plugin_config WHERE directory = ?', array('monitor'));
+	$old     = db_fetch_cell_prepared('SELECT version FROM plugin_config WHERE directory = ?', ['monitor']);
 
 	if ($current != $old) {
 		monitor_setup_table();
@@ -484,7 +484,7 @@ function monitor_device_action_execute($action) {
  * @return array The unmodified $devices array.
  */
 function monitor_device_remove($devices) {
-	$ids = array_map('intval', array_values($devices));
+	$ids = array_map(intval(...), array_values($devices));
 
 	if (cacti_sizeof($ids)) {
 		$in = implode(',', array_fill(0, count($ids), '?'));
@@ -1460,7 +1460,7 @@ function monitor_prune_files(): void {
 	$whitelist  = isset($manifest['whitelist'])  && is_array($manifest['whitelist'])  ? $manifest['whitelist']  : [];
 
 	$protected = function (string $rel) use ($whitelist): bool {
-		if (strncmp($rel, '.git', 4) === 0 || strncmp($rel, '.md', 3) === 0) {
+		if (str_starts_with($rel, '.git') || str_starts_with($rel, '.md')) {
 			return true;
 		}
 
