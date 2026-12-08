@@ -159,6 +159,14 @@ if (!function_exists('db_execute_prepared')) {
 	}
 }
 
+if (!function_exists('db_affected_rows')) {
+	function db_affected_rows($db_conn = false) {
+		$last = end($GLOBALS['__test_db_calls']);
+
+		return monitor_test_db_result('db_affected_rows', $last === false ? '' : $last['sql'], $last === false ? array() : $last['params'], 0);
+	}
+}
+
 if (!function_exists('db_fetch_assoc')) {
 	function db_fetch_assoc($sql) {
 		return monitor_test_db_result('db_fetch_assoc', $sql, array(), array());

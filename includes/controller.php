@@ -26,6 +26,7 @@
 // settings_user.value is varchar(4096).
 const MONITOR_MUTED_HOSTS_MAX_LENGTH = 4096;
 const MONITOR_MUTED_HOSTS_IN_SESSION = 'session';
+const MONITOR_MUTED_HOSTS_SWAP_ATTEMPTS = 3;
 
 /**
  * Decode a dashboard's stored properties JSON into an array.
@@ -325,6 +326,9 @@ function findDownHosts(): void {
 
 			if (cacti_sizeof($unmuted_hosts)) {
 				unmuteUser();
+			} else {
+				// Every down host is already acknowledged, possibly from another browser, so the stored flag wins over this page's stale one.
+				set_request_var('mute', read_user_setting('monitor_mute', 'false', true) === 'true' ? 'true' : 'false');
 			}
 		} else {
 			set_request_var('mute', 'false');
@@ -338,19 +342,81 @@ function findDownHosts(): void {
 /**
  * Remove recovered hosts from the muted-host list.
  *
+ * The list is pruned from a fresh read of the stored value and written back
+ * with a compare-and-swap, so a refresh that started before a newer Mute or
+ * Un-Mute cannot overwrite it. On a conflict the newer list is read again
+ * and pruned; after repeated conflicts it is reloaded without writing.
+ *
  * @param array $dhosts Current down/triggered host id list.
  *
  * @return void
  */
 function unmuteUpNonTriggeredHosts(array $dhosts): void {
-	if (isset($_SESSION['monitor_muted_hosts'])) {
-		$muted = monitorNormalizeHostIds($_SESSION['monitor_muted_hosts']);
-		$still = array_values(array_intersect($muted, monitorNormalizeHostIds($dhosts)));
+	if (!isset($_SESSION['monitor_muted_hosts'])) {
+		return;
+	}
 
-		if ($still !== $muted) {
-			saveMutedHosts($still);
+	$dhosts = monitorNormalizeHostIds($dhosts);
+
+	for ($attempt = 0; $attempt < MONITOR_MUTED_HOSTS_SWAP_ATTEMPTS; $attempt++) {
+		$stored = (string) read_user_setting('monitor_muted_hosts', '', true);
+
+		// A list kept only in the session has no shared copy to race against.
+		if ($stored === MONITOR_MUTED_HOSTS_IN_SESSION) {
+			$muted = monitorNormalizeHostIds($_SESSION['monitor_muted_hosts']);
+			$still = array_values(array_intersect($muted, $dhosts));
+
+			if ($still !== $muted) {
+				saveMutedHosts($still);
+			}
+
+			return;
+		}
+
+		$muted = $stored === '' ? [] : monitorNormalizeHostIds(explode(',', $stored));
+		$still = array_values(array_intersect($muted, $dhosts));
+
+		if ($still === $muted || monitorSwapMutedHosts($stored, implode(',', $still))) {
+			$_SESSION['monitor_muted_hosts'] = $still;
+
+			return;
 		}
 	}
+
+	loadMutedHosts();
+}
+
+/**
+ * Replace the stored muted-host list only if it still holds the expected value.
+ *
+ * @param string $expected The stored value the new list was computed from.
+ * @param string $value    The new stored value.
+ *
+ * @return bool True when the list was replaced, false when it changed meanwhile.
+ */
+function monitorSwapMutedHosts(string $expected, string $value): bool {
+	$user = (int) ($_SESSION['sess_user_id'] ?? 0);
+
+	if ($user <= 0) {
+		set_user_setting('monitor_muted_hosts', $value);
+
+		return true;
+	}
+
+	db_execute_prepared('UPDATE settings_user
+		SET value = ?
+		WHERE user_id = ?
+		AND name = ?
+		AND value = ?',
+		[$value, $user, 'monitor_muted_hosts', $expected]);
+
+	if ((int) db_affected_rows() < 1) {
+		return false;
+	}
+
+	unset($_SESSION['sess_user_config_array']);
+
+	return true;
 }
 
 /**
