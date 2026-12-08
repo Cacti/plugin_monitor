@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-10-11 17:03-0400\n"
+"POT-Creation-Date: 2026-12-08 12:11-0500\n"
 "PO-Revision-Date: 2026-11-24 19:00+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Hausa\n"
@@ -190,6 +190,10 @@ msgstr "Ana lodawa..."
 #: includes/controller.php includes/render.php
 msgid "Device Detail Panels"
 msgstr "Ɓangarorin Cikakken Bayanin Na'ura"
+
+#: includes/controller.php
+msgid "The browser blocked the alarm sound. Click anywhere on this page to enable it."
+msgstr ""
 
 #: includes/controller.php
 #, php-format
@@ -1286,4 +1290,3 @@ msgstr "Za ka iya zaɓar alamar na'ura."
 #: setup.php
 msgid "Monitoring"
 msgstr "Sa ido"
-

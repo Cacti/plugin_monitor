@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-10-11 17:03-0400\n"
+"POT-Creation-Date: 2026-12-08 12:11-0500\n"
 "PO-Revision-Date: 2026-11-26 18:57+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Serbian <developers@cacti.net>\n"
@@ -189,6 +189,10 @@ msgstr "Учитавање..."
 #: includes/controller.php includes/render.php
 msgid "Device Detail Panels"
 msgstr "Панели са детаљима уређаја"
+
+#: includes/controller.php
+msgid "The browser blocked the alarm sound. Click anywhere on this page to enable it."
+msgstr ""
 
 #: includes/controller.php
 #, php-format
