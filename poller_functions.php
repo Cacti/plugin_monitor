@@ -315,8 +315,8 @@ function buildRebootDetails(array $hosts): array {
 
 		$last_host = $host;
 		$body .= '<tr>' .
-			'<td class="left">' . $host['description'] . '</td>' .
-			'<td class="left">' . $host['hostname'] . '</td>' .
+			'<td class="left">' . html_escape($host['description']) . '</td>' .
+			'<td class="left">' . html_escape($host['hostname']) . '</td>' .
 			'</tr>' . PHP_EOL;
 
 		$body_txt .=
@@ -341,12 +341,17 @@ function buildRebootSubject(array $hosts, array $last_host): string {
 	$subject                = read_config_option('monitor_subject');
 	$monitor_send_one_email = read_config_option('monitor_send_one_email');
 
+	if (cacti_sizeof($last_host)) {
+		// Device fields must not be able to inject header lines.
+		$device = str_replace(["\r", "\n"], ' ', $last_host['description'] . ' (' . $last_host['hostname'] . ')');
+	}
+
 	if ($monitor_send_one_email == 'on' && cacti_sizeof($last_host)) {
-		return $subject . ' ' . $last_host['description'] . ' (' . $last_host['hostname'] . ')';
+		return $subject . ' ' . $device;
 	}
 
 	if (cacti_sizeof($hosts) == 1 && cacti_sizeof($last_host)) {
-		return $subject . ' 1 device  - ' . $last_host['description'] . ' (' . $last_host['hostname'] . ')';
+		return $subject . ' 1 device  - ' . $device;
 	}
 
 	return $subject . ' ' . cacti_sizeof($hosts) . ' devices';
@@ -560,8 +565,8 @@ function appendThresholdSection(string &$body, string &$body_txt, array $host_id
 	if (cacti_sizeof($hosts)) {
 		foreach ($hosts as $host) {
 			$body .= '<tr>' . PHP_EOL;
-			$body .= '<td class="left"><a class="hyperLink" href="' . htmlspecialchars($config['url_path'] . 'host.php?action=edit&id=' . $host['id']) . '">' . $host['description'] . '</a></td>' . PHP_EOL;
-			$body .= '<td class="left">' . $criticalities[$host['monitor_criticality']] . '</td>' . PHP_EOL;
+			$body .= '<td class="left"><a class="hyperLink" href="' . htmlspecialchars($config['url_path'] . 'host.php?action=edit&id=' . $host['id']) . '">' . html_escape($host['description']) . '</a></td>' . PHP_EOL;
+			$body .= '<td class="left">' . html_escape($criticalities[$host['monitor_criticality']]) . '</td>' . PHP_EOL;
 			$body .= '<td class="right">' . number_format_i18n($host[$threshold_field], 2) . ' ms</td>' . PHP_EOL;
 			$body .= '<td class="right">' . number_format_i18n($host['cur_time'], 2) . ' ms</td>' . PHP_EOL;
 			$body .= '</tr>' . PHP_EOL;

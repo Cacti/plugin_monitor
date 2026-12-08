@@ -401,10 +401,7 @@ function renderTemplate(): string {
 		$sql_limit = ' LIMIT ' . ($rows * (get_request_var('page') - 1)) . ',' . $rows;
 	}
 
-	if (get_request_var('template') > 0) {
-		$sql_where .= ($sql_where == '' ? '' : 'AND ') . 'ht.id = ' . get_request_var('template');
-	}
-
+	// renderWhereJoin() already applies the multi-select template list safely.
 	$sql_template  = 'INNER JOIN host_template AS ht ON h.host_template_id=ht.id ';
 
 	if (get_request_var('template') == -2) {

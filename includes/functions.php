@@ -345,7 +345,8 @@ function renderWhereJoin(string &$sql_where, string &$sql_join): void {
 	}
 
 	if (get_request_var('rfilter') != '') {
-		$awhere .= ($awhere == '' ? '' : ' AND ') . " (h.description RLIKE '" . get_request_var('rfilter') . "' OR h.location RLIKE '" . get_request_var('rfilter') . "')";
+		$rfilter = db_qstr(get_request_var('rfilter'));
+		$awhere .= ($awhere == '' ? '' : ' AND ') . " (h.description RLIKE $rfilter OR h.location RLIKE $rfilter)";
 	}
 
 	if (get_request_var('grouping') == 'tree') {
@@ -411,6 +412,12 @@ function renderWhereJoin(string &$sql_where, string &$sql_join): void {
 		$awhere .= ($awhere != '' ? ' AND ' : '') . $event_sql;
 	}
 
+	$perm_sql = monitorDevicePermissionSql();
+
+	if ($perm_sql !== '') {
+		$awhere .= ($awhere != '' ? ' AND ' : '') . $perm_sql;
+	}
+
 	if (!empty($awhere)) {
 		$awhere = ' AND ' . $awhere;
 	}
@@ -465,6 +472,38 @@ function renderWhereJoin(string &$sql_where, string &$sql_join): void {
 				OR td.id IS NULL)
 			)' . $awhere;
 	}
+}
+
+/**
+ * SQL predicate limiting h.id to the devices the current user may view.
+ *
+ * Applied inside the monitor queries rather than only to the rendered rows so
+ * that totals, pagination and the description/location regex filter cannot
+ * reveal devices the user has no permission for. Users without device
+ * restrictions get no predicate.
+ *
+ * @return string
+ */
+function monitorDevicePermissionSql(): string {
+	if (read_config_option('auth_method') == 0) {
+		return '';
+	}
+
+	$user_id = (int) ($_SESSION['sess_user_id'] ?? 0);
+
+	if ($user_id <= 0) {
+		return 'h.id IN (0)';
+	}
+
+	if (get_simple_device_perms($user_id)) {
+		return '';
+	}
+
+	// -1 skips the row count query inside get_allowed_devices().
+	$total_rows = -1;
+	$ids        = array_map(intval(...), array_column(get_allowed_devices('', 'description', '', $total_rows, $user_id), 'id'));
+
+	return 'h.id IN (' . (cacti_sizeof($ids) ? implode(',', $ids) : '0') . ')';
 }
 
 /**
