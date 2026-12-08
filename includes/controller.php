@@ -472,7 +472,14 @@ function monitorNormalizeHostIds(array $hosts): array {
  * @return string The stored value, or MONITOR_MUTED_HOSTS_UNSET when the user has none yet.
  */
 function monitorReadMutedHosts(): string {
-	return (string) read_user_setting('monitor_muted_hosts', MONITOR_MUTED_HOSTS_UNSET, true);
+	$stored = (string) read_user_setting('monitor_muted_hosts', MONITOR_MUTED_HOSTS_UNSET, true);
+
+	// Cacti caches a forced read's default in the session; keep the marker out of that cache.
+	if ($stored === MONITOR_MUTED_HOSTS_UNSET) {
+		unset($_SESSION['sess_user_config_array']);
+	}
+
+	return $stored;
 }
 
 /**
@@ -511,10 +518,51 @@ function loadMutedHosts(): void {
 	if ($stored === MONITOR_MUTED_HOSTS_IN_SESSION) {
 		$_SESSION['monitor_muted_hosts'] ??= [];
 	} elseif ($stored === MONITOR_MUTED_HOSTS_UNSET) {
-		saveMutedHosts($_SESSION['monitor_muted_hosts'] ?? []);
+		monitorInitMutedHosts($_SESSION['monitor_muted_hosts'] ?? []);
 	} else {
 		$_SESSION['monitor_muted_hosts'] = monitorParseMutedHosts($stored);
 	}
+}
+
+/**
+ * Create the user's muted-host setting from the session list, only if no other
+ * request has created it yet, and load whichever value was stored first.
+ *
+ * Overlapping requests after an upgrade can all find the setting missing; an
+ * INSERT IGNORE on the (user_id, name) primary key lets only the first one
+ * write, so a Mute saved by another request is not replaced by this
+ * request's older session list.
+ *
+ * @param array $hosts Host ids from the session-only list of earlier releases.
+ *
+ * @return void
+ */
+function monitorInitMutedHosts(array $hosts): void {
+	$hosts = monitorNormalizeHostIds($hosts);
+	$user  = (int) ($_SESSION['sess_user_id'] ?? 0);
+
+	if ($user <= 0) {
+		saveMutedHosts($hosts);
+
+		return;
+	}
+
+	$value = implode(',', $hosts);
+
+	if (strlen($value) > MONITOR_MUTED_HOSTS_MAX_LENGTH) {
+		$value = MONITOR_MUTED_HOSTS_IN_SESSION;
+	}
+
+	db_execute_prepared('INSERT IGNORE INTO settings_user
+		(user_id, name, value)
+		VALUES (?, ?, ?)',
+		[$user, 'monitor_muted_hosts', $value]);
+
+	unset($_SESSION['sess_user_config_array']);
+
+	$stored = monitorReadMutedHosts();
+
+	$_SESSION['monitor_muted_hosts'] = in_array($stored, [MONITOR_MUTED_HOSTS_IN_SESSION, MONITOR_MUTED_HOSTS_UNSET], true) ? $hosts : monitorParseMutedHosts($stored);
 }
 
 /**
