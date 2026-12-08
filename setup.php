@@ -380,27 +380,38 @@ function plugin_monitor_version() {
 }
 
 /**
+ * Host columns the bulk "Change Monitoring Options" device action may update.
+ *
+ * @return array<int,string>
+ */
+function monitor_device_settings_fields() {
+	return [
+		'monitor',
+		'monitor_text',
+		'monitor_criticality',
+		'monitor_warn',
+		'monitor_alert',
+		'monitor_warn_baseline',
+		'monitor_alert_baseline',
+		'monitor_icon'
+	];
+}
+
+/**
  * Device_action_execute hook: performs the selected bulk device action
  * (enabling/disabling monitoring, or applying monitoring settings field
  * updates, including computing baseline-relative warn/alert thresholds)
  * against each selected device. Called by Cacti's host list bulk-action
  * handling via the 'device_action_execute' hook.
  *
+ * Only the fields from monitor_device_settings_fields() are updated, so a
+ * crafted request cannot change other host columns.
+ *
  * @param string $action The bulk action name being executed.
  *
  * @return string The unmodified $action value.
- *
- * @global array $config           Reserved/declared for parity with
- *                                other functions in this file; not
- *                                used directly here.
- * @global array $fields_host_edit The host edit form's field
- *                                definitions, used to determine which
- *                                monitoring fields were submitted for
- *                                update.
  */
 function monitor_device_action_execute($action) {
-	global $config, $fields_host_edit;
-
 	if ($action != 'monitor_enable' && $action != 'monitor_disable' && $action != 'monitor_settings') {
 		return $action;
 	}
@@ -426,9 +437,7 @@ function monitor_device_action_execute($action) {
 			}
 		} else {
 			for ($i = 0; ($i < count($selected_items)); $i++) {
-				reset($fields_host_edit);
-
-				foreach ($fields_host_edit as $field_name => $field_array) {
+				foreach (monitor_device_settings_fields() as $field_name) {
 					if (isset_request_var("t_$field_name")) {
 						if ($field_name == 'monitor_alert_baseline') {
 							$cur_time = db_fetch_cell_prepared('SELECT cur_time
@@ -551,18 +560,8 @@ function monitor_device_action_prepare($save) {
 			</tr>';
 
 			$form_array = [];
-			$fields     = [
-				'monitor',
-				'monitor_text',
-				'monitor_criticality',
-				'monitor_warn',
-				'monitor_alert',
-				'monitor_warn_baseline',
-				'monitor_alert_baseline',
-				'monitor_icon'
-			];
 
-			foreach ($fields as $field) {
+			foreach (monitor_device_settings_fields() as $field) {
 				$form_array += [$field => $fields_host_edit[$field]];
 
 				$form_array[$field]['value']        = '';

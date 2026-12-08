@@ -31,6 +31,9 @@ const MONITOR_MUTED_HOSTS_UNSET      = '-unset-';
 /**
  * Decode a dashboard's stored properties JSON into an array.
  *
+ * Only shared dashboards (user_id 0) and the current user's own dashboards
+ * are readable, matching the dashboard selector.
+ *
  * @param int $dashboard Dashboard id.
  *
  * @return array Decoded properties, or an empty array when none/invalid.
@@ -43,8 +46,9 @@ function monitorGetDashboardProperties(int $dashboard): array {
 	$json = db_fetch_cell_prepared(
 		'SELECT properties
 		FROM plugin_monitor_dashboards
-		WHERE id = ?',
-		[$dashboard]
+		WHERE id = ?
+		AND user_id IN (0, ?)',
+		[$dashboard, (int) ($_SESSION['sess_user_id'] ?? 0)]
 	);
 
 	if ($json == '') {
@@ -59,18 +63,35 @@ function monitorGetDashboardProperties(int $dashboard): array {
 /**
  * Load saved dashboard filter variables into request scope.
  *
+ * Only the dashboard filter variables are accepted, and they are validated
+ * again afterwards like any other request input.
+ *
  * @return void
  */
 function loadDashboardSettings(): void {
 	$dashboard = get_filter_request_var('dashboard');
 
+	$allowed = ['refresh', 'rfilter', 'mute', 'grouping', 'view', 'rows', 'size', 'trim', 'crit', 'status', 'events', 'tree', 'site', 'template'];
+
 	if ($dashboard > 0) {
 		$props = monitorGetDashboardProperties($dashboard);
 
 		if (isset($props['vars']) && is_array($props['vars'])) {
+			$imported = [];
+
 			foreach ($props['vars'] as $name => $value) {
-				set_request_var($name, $value);
+				if (in_array($name, $allowed, true) && is_scalar($value)) {
+					set_request_var($name, (string) $value);
+					$imported[$name] = true;
+				}
 			}
+
+			// The current rfilter was already decoded once; Cacti decodes base64-looking regex values on every validation, so encode it to keep a literal like 'c3cx' from becoming 'sw1'.
+			if (!isset($imported['rfilter']) && isset_request_var('rfilter') && (string) get_nfilter_request_var('rfilter') !== '') {
+				set_request_var('rfilter', base64_encode((string) get_nfilter_request_var('rfilter')));
+			}
+
+			validateRequestVars();
 		}
 	}
 }
@@ -211,8 +232,9 @@ function drawPage(): void {
 	$name = db_fetch_cell_prepared(
 		'SELECT name
 		FROM plugin_monitor_dashboards
-		WHERE id = ?',
-		[get_request_var('dashboard')]
+		WHERE id = ?
+		AND user_id IN (0, ?)',
+		[get_request_var('dashboard'), (int) ($_SESSION['sess_user_id'] ?? 0)]
 	);
 
 	if ($name == '') {
@@ -1120,14 +1142,7 @@ function removeDashboard(): void {
 
 		raise_message('removed', __('Dashboard \'%s\' Removed.', $name, 'monitor'), MESSAGE_LEVEL_INFO);
 	} else {
-		$name = db_fetch_cell_prepared(
-			'SELECT name
-			FROM plugin_monitor_dashboards
-			WHERE id = ?',
-			[$dashboard]
-		);
-
-		raise_message('notremoved', __('Dashboard \'%s\' is not owned by you.', $name, 'monitor'), MESSAGE_LEVEL_ERROR);
+		raise_message('notremoved', __('The Dashboard is not owned by you.', 'monitor'), MESSAGE_LEVEL_ERROR);
 	}
 
 	set_request_var('dashboard', '0');
@@ -1361,9 +1376,8 @@ function validateRequestVars(bool $force = false): void {
 			'default' => read_user_setting('monitor_site', '-1', $force)
 		],
 		'template' => [
-			'filter'  => FILTER_CALLBACK,
+			'filter'  => FILTER_VALIDATE_IS_NUMERIC_LIST,
 			'pageset' => true,
-			'options' => ['options' => 'sanitize_search_string'],
 			'default' => read_user_setting('monitor_template', '', $force)
 		],
 		'id' => [
