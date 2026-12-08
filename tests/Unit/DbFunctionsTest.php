@@ -446,3 +446,12 @@ it('falls back to the v0.3 predicate for service-check counts', function () {
 	expect($seen)->toContain('sct.lastcheck > 0')
 		->and($seen)->toContain('sct.failures > 0');
 });
+
+it('returns down host ids as sorted integers so they match the muted-host list', function () {
+	test_set_request(['crit' => '0', 'grouping' => 'default', 'status' => '0']);
+	$GLOBALS['__test_allowed_devices'] = [['id' => '17'], ['id' => '4'], ['id' => '9']];
+
+	expect(getHostsDownOrTriggeredByPermission(false))->toBe([4, 9, 17]);
+
+	unset($GLOBALS['__test_allowed_devices']);
+});
