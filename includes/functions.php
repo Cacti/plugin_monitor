@@ -482,9 +482,23 @@ function renderWhereJoin(string &$sql_where, string &$sql_join): void {
  * reveal devices the user has no permission for. Users without device
  * restrictions get no predicate.
  *
+ * The Tree view builds its device filter once per branch, so the predicate is
+ * computed once per user per request instead of reloading every allowed
+ * device for every branch.
+ *
+ * @param bool $reset Forget the cached predicates and return an empty string.
+ *
  * @return string
  */
-function monitorDevicePermissionSql(): string {
+function monitorDevicePermissionSql(bool $reset = false): string {
+	static $cache = [];
+
+	if ($reset) {
+		$cache = [];
+
+		return '';
+	}
+
 	if (read_config_option('auth_method') == 0) {
 		return '';
 	}
@@ -495,15 +509,19 @@ function monitorDevicePermissionSql(): string {
 		return 'h.id IN (0)';
 	}
 
+	if (isset($cache[$user_id])) {
+		return $cache[$user_id];
+	}
+
 	if (get_simple_device_perms($user_id)) {
-		return '';
+		return $cache[$user_id] = '';
 	}
 
 	// -1 skips the row count query inside get_allowed_devices().
 	$total_rows = -1;
 	$ids        = array_map(intval(...), array_column(get_allowed_devices('', 'description', '', $total_rows, $user_id), 'id'));
 
-	return 'h.id IN (' . (cacti_sizeof($ids) ? implode(',', $ids) : '0') . ')';
+	return $cache[$user_id] = 'h.id IN (' . (cacti_sizeof($ids) ? implode(',', $ids) : '0') . ')';
 }
 
 /**

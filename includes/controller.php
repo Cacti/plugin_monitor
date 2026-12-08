@@ -77,10 +77,18 @@ function loadDashboardSettings(): void {
 		$props = monitorGetDashboardProperties($dashboard);
 
 		if (isset($props['vars']) && is_array($props['vars'])) {
+			$imported = [];
+
 			foreach ($props['vars'] as $name => $value) {
 				if (in_array($name, $allowed, true) && is_scalar($value)) {
 					set_request_var($name, (string) $value);
+					$imported[$name] = true;
 				}
+			}
+
+			// The current rfilter was already decoded once; Cacti decodes base64-looking regex values on every validation, so encode it to keep a literal like 'c3cx' from becoming 'sw1'.
+			if (!isset($imported['rfilter']) && isset_request_var('rfilter') && (string) get_nfilter_request_var('rfilter') !== '') {
+				set_request_var('rfilter', base64_encode((string) get_nfilter_request_var('rfilter')));
 			}
 
 			validateRequestVars();

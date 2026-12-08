@@ -35,12 +35,14 @@ beforeAll(function () {
 
 beforeEach(function () {
 	monitor_test_reset_db_mocks();
+	monitorDevicePermissionSql(true);
 	$GLOBALS['__test_config_options'] = [];
 	$GLOBALS['__test_messages']       = [];
 	$_SESSION['sess_user_id']         = 5;
 });
 
 afterEach(function () {
+	monitorDevicePermissionSql(true);
 	unset($GLOBALS['__test_simple_device_perms'], $GLOBALS['__test_allowed_devices'], $_SESSION['sess_user_id']);
 });
 
@@ -99,6 +101,41 @@ it('limits the monitor queries to the devices a restricted user may see', functi
 	renderWhereJoin($where, $join);
 
 	expect($where)->toContain('h.id IN (9,3)');
+});
+
+it('loads a restricted user\'s devices once per request however many branches render', function () {
+	$GLOBALS['__test_config_options']['auth_method'] = '1';
+	$GLOBALS['__test_simple_device_perms']           = false;
+	$GLOBALS['__test_allowed_devices']               = [['id' => '9'], ['id' => '3']];
+
+	expect(monitorDevicePermissionSql())->toBe('h.id IN (9,3)');
+
+	// A second branch must not reload the list.
+	$GLOBALS['__test_allowed_devices'] = [['id' => '4']];
+
+	expect(monitorDevicePermissionSql())->toBe('h.id IN (9,3)');
+
+	monitorDevicePermissionSql(true);
+
+	expect(monitorDevicePermissionSql())->toBe('h.id IN (4)');
+});
+
+it('keeps the active regex filter unchanged when switching to a dashboard without one', function ($rfilter) {
+	monitor_test_mock_db('db_fetch_cell_prepared', 'FROM plugin_monitor_dashboards', json_encode(['vars' => ['view' => 'list']]));
+	test_set_request(['dashboard' => '42', 'rfilter' => $rfilter]);
+
+	loadDashboardSettings();
+
+	expect(get_request_var('rfilter'))->toBe($rfilter);
+})->with(['base64-looking literal' => 'c3cx', 'regex' => 'core.*', 'empty' => '']);
+
+it('decodes an encoded regex filter stored with the dashboard', function () {
+	monitor_test_mock_db('db_fetch_cell_prepared', 'FROM plugin_monitor_dashboards', json_encode(['vars' => ['rfilter' => base64_encode('core.*')]]));
+	test_set_request(['dashboard' => '42', 'rfilter' => 'c3cx']);
+
+	loadDashboardSettings();
+
+	expect(get_request_var('rfilter'))->toBe('core.*');
 });
 
 it('matches no devices when a restricted user may see none, or there is no user', function () {

@@ -436,6 +436,19 @@ if (!function_exists('isset_request_var')) {
 
 if (!function_exists('validate_store_request_vars')) {
 	function validate_store_request_vars($filters, $sess_prefix = '') {
+		// Like Cacti, decode a base64-looking regex filter on every validation pass.
+		foreach ($filters as $name => $options) {
+			if (($options['filter'] ?? null) !== FILTER_VALIDATE_IS_REGEX || !isset($GLOBALS['__test_request'][$name])) {
+				continue;
+			}
+
+			$value   = (string) $GLOBALS['__test_request'][$name];
+			$decoded = base64_decode($value, true);
+
+			if ($value !== '' && preg_match('/^[a-zA-Z0-9\/\r\n+]*={0,2}$/', $value) && $decoded !== false && base64_encode($decoded) === $value) {
+				$GLOBALS['__test_request'][$name] = $decoded;
+			}
+		}
 	}
 }
 
