@@ -13,6 +13,7 @@
  * replace the session with one that has no muted hosts.
  */
 
+require_once dirname(__DIR__, 2) . '/includes/functions.php';
 require_once dirname(__DIR__, 2) . '/includes/controller.php';
 
 beforeEach(function () {
@@ -237,4 +238,68 @@ it('records an empty list for a user who has none yet', function () {
 
 	expect($GLOBALS['__test_user_settings']['monitor_muted_hosts'])->toBe('')
 		->and($_SESSION['monitor_muted_hosts'])->toBe([]);
+});
+
+/**
+ * Make the settings_user INSERT IGNORE act on the stubbed user settings,
+ * optionally letting a concurrent request create the setting first.
+ *
+ * @param callable|null $concurrent Run before the insert checks for an existing row.
+ */
+function monitor_test_insert_muted_hosts(?callable $concurrent = null): void {
+	monitor_test_mock_db('db_execute_prepared', 'INSERT IGNORE INTO settings_user', function ($sql, $params) use ($concurrent) {
+		if ($concurrent !== null) {
+			$concurrent();
+		}
+
+		$GLOBALS['__test_user_settings'][$params[1]] ??= $params[2];
+
+		return true;
+	});
+}
+
+it('saves the session list once when a logged-in user upgrades', function () {
+	$_SESSION['sess_user_id']        = 1;
+	$_SESSION['monitor_muted_hosts'] = [7, 3];
+	monitor_test_insert_muted_hosts();
+
+	loadMutedHosts();
+
+	expect($GLOBALS['__test_user_settings']['monitor_muted_hosts'])->toBe('3,7')
+		->and($_SESSION['monitor_muted_hosts'])->toBe([3, 7]);
+});
+
+it('keeps a mute saved by an overlapping request during the upgrade', function () {
+	$_SESSION['sess_user_id']        = 1;
+	$_SESSION['monitor_muted_hosts'] = [];
+
+	// Another request created the setting and muted host 7 after this one found it missing.
+	monitor_test_insert_muted_hosts(function () {
+		$GLOBALS['__test_user_settings']['monitor_muted_hosts'] = '7';
+	});
+
+	loadMutedHosts();
+
+	expect($GLOBALS['__test_user_settings']['monitor_muted_hosts'])->toBe('7')
+		->and($_SESSION['monitor_muted_hosts'])->toBe([7]);
+});
+
+it('keeps an upgraded list too long for the setting in the session', function () {
+	$hosts = range(100000, 100000 + intdiv(MONITOR_MUTED_HOSTS_MAX_LENGTH, 6));
+
+	$_SESSION['sess_user_id']        = 1;
+	$_SESSION['monitor_muted_hosts'] = $hosts;
+	monitor_test_insert_muted_hosts();
+
+	loadMutedHosts();
+
+	expect($GLOBALS['__test_user_settings']['monitor_muted_hosts'])->toBe(MONITOR_MUTED_HOSTS_IN_SESSION)
+		->and($_SESSION['monitor_muted_hosts'])->toBe($hosts);
+});
+
+it('does not leave the missing-setting marker in the settings cache', function () {
+	$_SESSION['sess_user_config_array'] = ['monitor_muted_hosts' => MONITOR_MUTED_HOSTS_UNSET];
+
+	expect(monitorReadMutedHosts())->toBe(MONITOR_MUTED_HOSTS_UNSET)
+		->and(isset($_SESSION['sess_user_config_array']))->toBeFalse();
 });
