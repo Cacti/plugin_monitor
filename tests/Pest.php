@@ -14,6 +14,7 @@
  */
 
 uses()->beforeEach(function () {
-	$GLOBALS['__test_db_calls'] = array();
+	$GLOBALS['__test_db_calls']      = array();
+	$GLOBALS['__test_user_settings'] = array();
 	test_set_request(array());
 })->in(__DIR__);

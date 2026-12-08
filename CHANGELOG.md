@@ -5,6 +5,8 @@ installation guidance and source-checked behavior.
 
 --- 3.0 ---
 
+* bug: Keep a looping alarm playing across dashboard refreshes; the AJAX refresh replaced the audio element each time and the new element's script-started play() was blocked by browser autoplay policies (Firefox), so the alarm stopped after one or two plays. When the browser blocks the alarm, show a notice and start it on the next click or key press
+* bug: Keep the alarm muted across refreshes until a new device goes down; the muted-device list lived only in the session, which an overlapping monitor request could overwrite with a stale copy, so the next refresh treated every down device as new and un-muted. The list is now stored as the `monitor_muted_hosts` user setting
 * issue#292: Use the `'monitor'` gettext text domain for the `monitor_list` setting labels in `setup.php` instead of `'thold'`, pass it to the Criticality label in `setup.php` that had no domain, add a test that every translation helper call passes the plugin text domain, refresh `locales/po/cacti.pot` to match current PHP source strings, and remove orphan `locales/LC_MESSAGES/ka.mo`
 * security: Require POST for the save, remove, mute and card-order actions so csrf-magic covers them, and only let a dashboard's owner save over it
 * security: Bind the plugin version lookup and the device_remove cleanup deletes as prepared statements instead of building them from the device list

@@ -334,13 +334,14 @@ if (!function_exists('set_config_option')) {
 }
 
 if (!function_exists('read_user_setting')) {
-	function read_user_setting($name, $default = '', $user = 0) {
-		return $default;
+	function read_user_setting($name, $default = '', $force = false, $user = 0) {
+		return $GLOBALS['__test_user_settings'][$name] ?? $default;
 	}
 }
 
 if (!function_exists('set_user_setting')) {
 	function set_user_setting($name, $value, $user = 0) {
+		$GLOBALS['__test_user_settings'][$name] = $value;
 	}
 }
 

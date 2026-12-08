@@ -871,9 +871,11 @@ function getHostStatus(array $host, bool $real = false): int {
 		$host['status'] = 4;
 	}
 
-	if (in_array($host['id'], $_SESSION['monitor_muted_hosts'], true) && $host['status'] == 1) {
+	$muted_host = in_array((int) $host['id'], $_SESSION['monitor_muted_hosts'], true);
+
+	if ($muted_host && $host['status'] == 1) {
 		$host['status'] = 5;
-	} elseif (in_array($host['id'], $_SESSION['monitor_muted_hosts'], true) && $host['status'] == 4) {
+	} elseif ($muted_host && $host['status'] == 4) {
 		$host['status'] = 9;
 	} elseif ($host['status'] == 3) {
 		if ($host['cur_time'] > $host['monitor_alert'] && !empty($host['monitor_alert'])) {
@@ -1118,7 +1120,7 @@ function monitorHostEvents(array $host): array {
 	global $thold_hosts, $servcheck_hosts;
 
 	$raw    = isset($host['raw_status']) ? (int) $host['raw_status'] : (int) $host['status'];
-	$muted  = isset($_SESSION['monitor_muted_hosts']) && in_array($host['id'], $_SESSION['monitor_muted_hosts'], true);
+	$muted  = isset($_SESSION['monitor_muted_hosts']) && in_array((int) $host['id'], $_SESSION['monitor_muted_hosts'], true);
 	$events = [];
 
 	if ($raw == 1) {
