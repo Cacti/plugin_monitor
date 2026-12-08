@@ -26,7 +26,7 @@
 // settings_user.value is varchar(4096).
 const MONITOR_MUTED_HOSTS_MAX_LENGTH = 4096;
 const MONITOR_MUTED_HOSTS_IN_SESSION = 'session';
-const MONITOR_MUTED_HOSTS_SWAP_ATTEMPTS = 3;
+const MONITOR_MUTED_HOSTS_UNSET      = '-unset-';
 
 /**
  * Decode a dashboard's stored properties JSON into an array.
@@ -319,30 +319,36 @@ function getMonitorSound(): string {
 /**
  * Update down-host request flags and mute state based on current host status.
  *
+ * The stored muted-host list is read before the host query, and automatic
+ * cleanup only replaces that exact value. A Mute or Un-Mute made by another
+ * request after the query is therefore kept rather than overwritten from
+ * this request's older view of which hosts are down.
+ *
  * @return void
  */
 function findDownHosts(): void {
-	$dhosts = getHostsDownOrTriggeredByPermission(false);
+	$snapshot = monitorReadMutedHosts();
+	$dhosts   = getHostsDownOrTriggeredByPermission(false);
 
 	if (cacti_sizeof($dhosts)) {
 		set_request_var('downhosts', 'true');
 
 		if (isset($_SESSION['monitor_muted_hosts'])) {
-			unmuteUpNonTriggeredHosts($dhosts);
+			unmuteUpNonTriggeredHosts($dhosts, $snapshot);
 
 			$unmuted_hosts = array_diff($dhosts, $_SESSION['monitor_muted_hosts']);
 
 			if (cacti_sizeof($unmuted_hosts)) {
 				unmuteUser();
 			} else {
-				// Every down host is already acknowledged, possibly from another browser, so the stored flag wins over this page's stale one.
-				set_request_var('mute', read_user_setting('monitor_mute', 'false', true) === 'true' ? 'true' : 'false');
+				// Every down host has been acknowledged, possibly from another browser, so stay muted whatever this page last sent.
+				set_request_var('mute', 'true');
 			}
 		} else {
 			set_request_var('mute', 'false');
 		}
 	} else {
-		unmuteAllHosts();
+		clearRecoveredMutedHosts($snapshot);
 		set_request_var('downhosts', 'false');
 	}
 }
@@ -350,48 +356,69 @@ function findDownHosts(): void {
 /**
  * Remove recovered hosts from the muted-host list.
  *
- * The list is pruned from a fresh read of the stored value and written back
- * with a compare-and-swap, so a refresh that started before a newer Mute or
- * Un-Mute cannot overwrite it. On a conflict the newer list is read again
- * and pruned; after repeated conflicts it is reloaded without writing.
+ * The list is pruned from the value stored before the host query and written
+ * back with a compare-and-swap. If another request changed it since then,
+ * this request's host status is older than that change, so the newer list is
+ * loaded instead of pruned; the next refresh prunes it with current status.
  *
- * @param array $dhosts Current down/triggered host id list.
+ * @param array       $dhosts   Current down/triggered host id list.
+ * @param string|null $snapshot Stored list read before the host query, or null to read it now.
  *
  * @return void
  */
-function unmuteUpNonTriggeredHosts(array $dhosts): void {
+function unmuteUpNonTriggeredHosts(array $dhosts, ?string $snapshot = null): void {
 	if (!isset($_SESSION['monitor_muted_hosts'])) {
 		return;
 	}
 
-	$dhosts = monitorNormalizeHostIds($dhosts);
+	$snapshot ??= monitorReadMutedHosts();
+	$dhosts     = monitorNormalizeHostIds($dhosts);
 
-	for ($attempt = 0; $attempt < MONITOR_MUTED_HOSTS_SWAP_ATTEMPTS; $attempt++) {
-		$stored = (string) read_user_setting('monitor_muted_hosts', '', true);
-
-		// A list kept only in the session has no shared copy to race against.
-		if ($stored === MONITOR_MUTED_HOSTS_IN_SESSION) {
-			$muted = monitorNormalizeHostIds($_SESSION['monitor_muted_hosts']);
-			$still = array_values(array_intersect($muted, $dhosts));
-
-			if ($still !== $muted) {
-				saveMutedHosts($still);
-			}
-
-			return;
-		}
-
-		$muted = $stored === '' ? [] : monitorNormalizeHostIds(explode(',', $stored));
+	// A list kept only in the session has no shared copy to race against.
+	if ($snapshot === MONITOR_MUTED_HOSTS_IN_SESSION) {
+		$muted = monitorNormalizeHostIds($_SESSION['monitor_muted_hosts']);
 		$still = array_values(array_intersect($muted, $dhosts));
 
-		if ($still === $muted || monitorSwapMutedHosts($stored, implode(',', $still))) {
-			$_SESSION['monitor_muted_hosts'] = $still;
-
-			return;
+		if ($still !== $muted) {
+			saveMutedHosts($still);
 		}
+
+		return;
 	}
 
-	loadMutedHosts();
+	$muted = monitorParseMutedHosts($snapshot);
+	$still = array_values(array_intersect($muted, $dhosts));
+
+	if ($still !== $muted && monitorSwapMutedHosts($snapshot, implode(',', $still))) {
+		$_SESSION['monitor_muted_hosts'] = $still;
+	} else {
+		loadMutedHosts();
+	}
+}
+
+/**
+ * Forget every muted host once no host is down any more.
+ *
+ * Unlike an explicit Un-Mute, this only clears the list stored before the host
+ * query, so a Mute made by another request after that query survives.
+ *
+ * @param string $snapshot Stored list read before the host query.
+ *
+ * @return void
+ */
+function clearRecoveredMutedHosts(string $snapshot): void {
+	if ($snapshot === MONITOR_MUTED_HOSTS_IN_SESSION) {
+		unmuteAllHosts();
+
+		return;
+	}
+
+	if (monitorParseMutedHosts($snapshot) === [] || monitorSwapMutedHosts($snapshot, '')) {
+		$_SESSION['monitor_muted_hosts'] = [];
+		unmuteUser();
+	} else {
+		loadMutedHosts();
+	}
 }
 
 /**
@@ -462,6 +489,30 @@ function monitorNormalizeHostIds(array $hosts): array {
 }
 
 /**
+ * Read the stored muted-host list setting, bypassing the settings cache.
+ *
+ * @return string The stored value, or MONITOR_MUTED_HOSTS_UNSET when the user has none yet.
+ */
+function monitorReadMutedHosts(): string {
+	return (string) read_user_setting('monitor_muted_hosts', MONITOR_MUTED_HOSTS_UNSET, true);
+}
+
+/**
+ * Parse a stored muted-host list into host ids.
+ *
+ * @param string $stored Stored setting value.
+ *
+ * @return array<int,int>
+ */
+function monitorParseMutedHosts(string $stored): array {
+	if ($stored === '' || $stored === MONITOR_MUTED_HOSTS_UNSET || $stored === MONITOR_MUTED_HOSTS_IN_SESSION) {
+		return [];
+	}
+
+	return monitorNormalizeHostIds(explode(',', $stored));
+}
+
+/**
  * Load the current user's muted-host list into the session.
  *
  * The list lives in a user setting rather than only in the session because
@@ -470,15 +521,21 @@ function monitorNormalizeHostIds(array $hosts): array {
  * back a stale session and silently empty the list, which made the next
  * refresh treat every down host as new and un-mute the alarm.
  *
+ * Releases before the setting existed kept the list in the session only, so
+ * a user with no setting yet has that list saved rather than discarded. An
+ * explicitly saved empty list is stored as '' and is not migrated again.
+ *
  * @return void
  */
 function loadMutedHosts(): void {
-	$stored = (string) read_user_setting('monitor_muted_hosts', '', true);
+	$stored = monitorReadMutedHosts();
 
 	if ($stored === MONITOR_MUTED_HOSTS_IN_SESSION) {
 		$_SESSION['monitor_muted_hosts'] ??= [];
+	} elseif ($stored === MONITOR_MUTED_HOSTS_UNSET) {
+		saveMutedHosts($_SESSION['monitor_muted_hosts'] ?? []);
 	} else {
-		$_SESSION['monitor_muted_hosts'] = $stored === '' ? [] : monitorNormalizeHostIds(explode(',', $stored));
+		$_SESSION['monitor_muted_hosts'] = monitorParseMutedHosts($stored);
 	}
 }
 
@@ -502,7 +559,7 @@ function saveMutedHosts(array $hosts): void {
 		$value = MONITOR_MUTED_HOSTS_IN_SESSION;
 	}
 
-	if ($value !== (string) read_user_setting('monitor_muted_hosts', '', true)) {
+	if ($value !== monitorReadMutedHosts()) {
 		set_user_setting('monitor_muted_hosts', $value);
 	}
 }
