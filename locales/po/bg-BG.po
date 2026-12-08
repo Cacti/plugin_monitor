@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-08 12:11-0500\n"
+"POT-Creation-Date: 2026-12-08 12:28-0500\n"
 "PO-Revision-Date: 2026-11-26 03:18+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Bulgarian <https://translate.cacti.net/projects/cacti/monitor/bg/>\n"
@@ -235,8 +235,9 @@ msgid "Dashboard '%s' Removed."
 msgstr "Таблото за управление '%s' е премахнато."
 
 #: includes/controller.php
-#, php-format
-msgid "Dashboard '%s' is not owned by you."
+#, fuzzy
+#| msgid "Dashboard '%s' is not owned by you."
+msgid "The Dashboard is not owned by you."
 msgstr "Таблото за управление '%s' не е ваша собственост."
 
 #: includes/controller.php
