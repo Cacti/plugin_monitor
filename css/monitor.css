@@ -794,3 +794,14 @@
 .monitorGroupTitle.deviceUnmonitored { background-color: #3f6a8a !important; color: #ffffff !important; }
 .monitorGroupTitle.deviceServiceCheck { background-color: #157f87 !important; color: #ffffff !important; }
 
+
+/* Shown when the browser's autoplay policy blocks the alarm sound. */
+.monitorAlarmBlocked {
+	margin-left: 8px;
+	padding: 2px 8px;
+	border-radius: 10px;
+	background-color: #a12820;
+	color: #ffffff;
+	font-weight: bold;
+	white-space: nowrap;
+}

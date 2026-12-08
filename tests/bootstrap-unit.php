@@ -155,7 +155,15 @@ if (!function_exists('db_execute')) {
 if (!function_exists('db_execute_prepared')) {
 	function db_execute_prepared($sql, $params = array()) {
 		$GLOBALS['__test_db_calls'][] = array('fn' => 'db_execute_prepared', 'sql' => $sql, 'params' => $params);
-		return true;
+		return monitor_test_db_result('db_execute_prepared', $sql, $params, true);
+	}
+}
+
+if (!function_exists('db_affected_rows')) {
+	function db_affected_rows($db_conn = false) {
+		$last = end($GLOBALS['__test_db_calls']);
+
+		return monitor_test_db_result('db_affected_rows', $last === false ? '' : $last['sql'], $last === false ? array() : $last['params'], 0);
 	}
 }
 
@@ -333,14 +341,21 @@ if (!function_exists('set_config_option')) {
 	}
 }
 
+if (!function_exists('get_allowed_devices')) {
+	function get_allowed_devices($sql_where = '', $sql_order = 'description', $sql_limit = '', &$total_rows = 0, $user = 0, $host_id = 0) {
+		return $GLOBALS['__test_allowed_devices'] ?? array();
+	}
+}
+
 if (!function_exists('read_user_setting')) {
-	function read_user_setting($name, $default = '', $user = 0) {
-		return $default;
+	function read_user_setting($name, $default = '', $force = false, $user = 0) {
+		return $GLOBALS['__test_user_settings'][$name] ?? $default;
 	}
 }
 
 if (!function_exists('set_user_setting')) {
 	function set_user_setting($name, $value, $user = 0) {
+		$GLOBALS['__test_user_settings'][$name] = $value;
 	}
 }
 

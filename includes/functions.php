@@ -540,9 +540,10 @@ function getHostsDownOrTriggeredByPermission(bool $prescan): array {
 
 	if (cacti_sizeof($hosts)) {
 		foreach ($hosts as $host) {
-			$result[] = $host['id'];
-			sort($result);
+			$result[] = (int) $host['id'];
 		}
+
+		sort($result);
 	}
 
 	return $result;

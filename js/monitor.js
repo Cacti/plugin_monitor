@@ -75,17 +75,109 @@ function timeStep() {
 	}
 }
 
+// Cacti's AJAX refresh replaces #main and re-runs this script. That used to
+// destroy the looping <audio> element on every refresh and leave a fresh,
+// script-started play() that browser autoplay policies (Firefox in
+// particular) block. Keep a single player on <body> instead and only take its
+// settings from the server-rendered #audio element.
+function monitorAlarmPlayer() {
+	const source = $('#audio');
+	let player = $('#monitorAlarm');
+
+	if (source.length === 0) {
+		player.each(function() {
+			this.pause();
+		}).remove();
+
+		return $();
+	}
+
+	const src = source.attr('src');
+	const loop = source.prop('loop');
+
+	source.remove();
+
+	if (player.length === 0 || player.attr('src') !== src) {
+		player.each(function() {
+			this.pause();
+		}).remove();
+
+		player = $('<audio id="monitorAlarm" preload="auto"></audio>').attr('src', src).appendTo('body');
+	}
+
+	player.prop('loop', loop);
+
+	return player;
+}
+
+function monitorAlarmBlocked(blocked) {
+	$(document).off('.monitorAlarm');
+	$('#monitorAlarmBlocked').remove();
+
+	if (!blocked) {
+		return;
+	}
+
+	$('<span id="monitorAlarmBlocked" class="monitorAlarmBlocked"></span>')
+		.text(monitorMessages.alarmBlocked || '')
+		.insertAfter('#sound');
+
+	// Any click or key press is a user gesture the browser accepts for audio.
+	$(document).one('click.monitorAlarm keydown.monitorAlarm', () => {
+		muteUnmuteAudio($('#mute').val() === 'true');
+	});
+}
+
+function monitorStopAlarmOffPage() {
+	$(document)
+		.off('ajaxComplete.monitorAlarmPage')
+		.on('ajaxComplete.monitorAlarmPage', () => {
+			// Let the page swap finish before checking where we are.
+			setTimeout(() => {
+				if ($('#downhosts').length === 0) {
+					$('#monitorAlarm').each(function() {
+						this.pause();
+					}).remove();
+
+					$(document).off('.monitorAlarm').off('.monitorAlarmPage');
+				}
+			}, 0);
+		});
+}
+
 function muteUnmuteAudio(mute) {
-	if (mute) {
-		$('audio').each(function() {
+	const player = $('#monitorAlarm');
+
+	if (mute || $('#downhosts').val() !== 'true') {
+		player.each(function() {
 			this.pause();
 			this.currentTime = 0;
 		});
-	} else if ($('#downhosts').val() === 'true') {
-		$('audio').each(function() {
-			this.play();
-		});
+
+		monitorAlarmBlocked(false);
+
+		return;
 	}
+
+	player.each(function() {
+		// Leave a sound that is still playing alone so a loop is not restarted
+		// on every refresh.
+		if (!this.paused) {
+			return;
+		}
+
+		const playing = this.play();
+
+		if (playing !== undefined) {
+			playing
+				.then(() => monitorAlarmBlocked(false))
+				.catch((error) => {
+					if (error.name === 'NotAllowedError') {
+						monitorAlarmBlocked(true);
+					}
+				});
+		}
+	});
 }
 
 function closeTip() {
@@ -506,6 +598,9 @@ $(() => {
 	$(globalThis).resize(() => {
 		$(document).tooltip('option', 'position', { my: 'left:15 top', at: 'right center' });
 	});
+
+	monitorAlarmPlayer();
+	monitorStopAlarmOffPage();
 
 	if ($('#mute').val() === 'true') {
 		muteUnmuteAudio(true);
