@@ -3,38 +3,44 @@
 Documentation update (unreleased): Refresh README release/source compatibility,
 installation guidance and source-checked behavior.
 
---- 3.0 ---
+--- 3.1 ---
 
-* bug: Keep a looping alarm playing across dashboard refreshes; the AJAX refresh replaced the audio element each time and the new element's script-started play() was blocked by browser autoplay policies (Firefox), so the alarm stopped after one or two plays. When the browser blocks the alarm, show a notice and start it on the next click or key press
-* bug: Keep the alarm muted across refreshes until a new device goes down; the muted-device list lived only in the session, which an overlapping monitor request could overwrite with a stale copy, so the next refresh treated every down device as new and un-muted. The list is now stored as the `monitor_muted_hosts` user setting
-* issue#292: Use the `'monitor'` gettext text domain for the `monitor_list` setting labels in `setup.php` instead of `'thold'`, pass it to the Criticality label in `setup.php` that had no domain, add a test that every translation helper call passes the plugin text domain, refresh `locales/po/cacti.pot` to match current PHP source strings, and remove orphan `locales/LC_MESSAGES/ka.mo`
 * security: Require POST for the save, remove, mute and card-order actions so csrf-magic covers them, and only let a dashboard's owner save over it
 * security: Bind the plugin version lookup and the device_remove cleanup deletes as prepared statements instead of building them from the device list
+* security: Stop the Device Template grouping from putting the raw `template` request value into its device query, an SQL injection a viewer could use to read SNMP credentials of visible devices; the template filter is now validated as a numeric list
+* security: Apply device permissions inside the monitor queries so List view totals, pagination and the description/location filter no longer reveal devices the user is not allowed to view
+* security: Escape the device description, hostname and criticality in reboot and ping notification emails and strip line breaks from device fields in the email subject (issue#204)
+* security: Only load shared dashboards or the user's own, accept only filter variables from a saved dashboard and validate them like request input, and stop naming another user's dashboard when it cannot be removed
+* security: Limit the bulk Change Monitoring Options device action to the monitoring fields so it cannot change other device columns
+* security: Quote the description/location regex filter with db_qstr() instead of building the string literal by hand
+* issue#292: Use the `'monitor'` gettext text domain for the `monitor_list` setting labels in `setup.php` instead of `'thold'`, pass it to the Criticality label in `setup.php` that had no domain, add a test that every translation helper call passes the plugin text domain, refresh `locales/po/cacti.pot` to match current PHP source strings, and remove orphan `locales/LC_MESSAGES/ka.mo`
+* bug: Keep a looping alarm playing across dashboard refreshes; the AJAX refresh replaced the audio element each time and the new element's script-started play() was blocked by browser autoplay policies (Firefox), so the alarm stopped after one or two plays. When the browser blocks the alarm, show a notice and start it on the next click or key press
+* bug: Keep the alarm muted across refreshes until a new device goes down; the muted-device list lived only in the session, which an overlapping monitor request could overwrite with a stale copy, so the next refresh treated every down device as new and un-muted. The list is now stored as the `monitor_muted_hosts` user setting
 * bug: Escape the device description, location, site name and Monitor Text in the List view
 * bug: Restore alert audio for down and triggered devices; getMonitorSound() looked for sounds in includes/sounds/ after the controller moved, so the audio element was never rendered
-* feature: Replace the single Status column/filter with a multi-select Events filter (additive) and an Events column that shows a short pill per active event (Down, Recovering, Triggered, Down/Triggered M/A, Warn/Alert Ping, Failed Svc), 'None' when clean; the Status scope dropdown now only selects All Monitored / All Devices / Not Monitored / Without Thresholds
 * bug: Centre the tile hostname under the glyph and keep it clickable in the Tiles & Time view
 * bug: Remove the 'Names only' View option from the dropdown (the renderer is retained for direct ?view=names use)
 * bug: Size grouping-card tiles to the longest visible host description so long hostnames no longer overlap neighbouring tiles
 * bug: Center the device Actions dialog, make it taller and scrollable so panel text is not cut off, and pause the page refresh countdown while it is open
 * bug: Remove the stray 'Monitored Devices' box header on the Site grouping so it matches the other groupings
-* feature: Add clickable List-view pills — Thresholds (breached / triggered / total), Service Checks (failed / total), Events, and a Criticality pill (including a 'Not Set' pill for unset devices) — that toggle the matching filter on and off
-* feature: Offer Warning Ping, Alert Ping and Service Check Failed as additive selections in the multi-select Events filter, and make the Criticality 'None' selection filter to devices with no criticality set
 * bug: Give the busiest grouping cards (many devices) a full row of their own so their tiles span the whole page instead of being squeezed to part of the width beside smaller cards
 * bug: Remove the filter status/criticality summary footer and the "Remember to first select eligible Devices" prompt from the Monitor board
 * bug: Lay the grouping cards out with a wrapping flexbox instead of a CSS grid so they always stretch to fill the full horizontal space; inside Cacti's shrink-to-fit html_start_box div the grid mis-counted its tracks and clipped the cards to roughly half the page width
 * bug: Default-order the Tree grouping cards by device count (busiest first) while still honouring any saved drag order
-* feature: Restructure plugin_monitor_dashboards to store filter state as a JSON `properties` object (migrating the legacy raw `url` into it and dropping the url column on upgrade), and construct dashboard URLs from that structure instead of persisting raw urls
-* feature: Render the Site and Device Template groupings as a responsive full-width grid of draggable card panels (up to 8 columns, shrinking on narrower screens) whose titles are coloured by each group's worst device status, persisting card order per dashboard or per user
 * bug: Let a grouping card with many devices span several grid columns so it flows across the page instead of stacking into one tall, narrow column that scrolls off the screen
 * bug: Render the Tree grouping as card panels (one per tree, plus a Non-Tree card) like the Site and Device Template groupings, instead of leaving it on the legacy section layout
 * bug: Force the grouping card title colours with !important so Cacti core's device-status classes can no longer override them and leave unreadable low-contrast text on a coloured header (e.g. a device template with down devices)
-* feature: Add a distinct 'Service Check Failed' device status with its own legend chip, tile/list colour and status-filter coverage, driven by a realm-gated, schema-aware servcheck host set
-* feature: Add an Actions column to the List view that opens a device detail dialog of intropage-style panels (host information, data collection timing, service checks, thresholds, last-hour syslog, and device links)
-* feature: Add a plugin_servcheck integration so a triggered/failing service check on a device promotes its hover status and adds a hover glyph linking to the failing check, alongside the existing thold and syslog integrations
 * bug: Restrict the Rows filter to the List view so non-list views always show all devices, and hide the Rows dropdown entirely on non-list pages
 * bug: Fix the Tiles & Time tile bounding box so it grows to encompass the host glyph, hostname and uptime instead of overflowing into neighbouring tiles
 * bug: Pass a boolean (not the integer 1) to api_plugin_register_hook()'s $enable argument so the hook registration stays type-correct under Cacti 1.3's strict bool type-hint (the int only coerces while the file lacks declare(strict_types=1))
+* feature: Replace the single Status column/filter with a multi-select Events filter (additive) and an Events column that shows a short pill per active event (Down, Recovering, Triggered, Down/Triggered M/A, Warn/Alert Ping, Failed Svc), 'None' when clean; the Status scope dropdown now only selects All Monitored / All Devices / Not Monitored / Without Thresholds
+* feature: Add clickable List-view pills — Thresholds (breached / triggered / total), Service Checks (failed / total), Events, and a Criticality pill (including a 'Not Set' pill for unset devices) — that toggle the matching filter on and off
+* feature: Offer Warning Ping, Alert Ping and Service Check Failed as additive selections in the multi-select Events filter, and make the Criticality 'None' selection filter to devices with no criticality set
+* feature: Restructure plugin_monitor_dashboards to store filter state as a JSON `properties` object (migrating the legacy raw `url` into it and dropping the url column on upgrade), and construct dashboard URLs from that structure instead of persisting raw urls
+* feature: Render the Site and Device Template groupings as a responsive full-width grid of draggable card panels (up to 8 columns, shrinking on narrower screens) whose titles are coloured by each group's worst device status, persisting card order per dashboard or per user
+* feature: Add a distinct 'Service Check Failed' device status with its own legend chip, tile/list colour and status-filter coverage, driven by a realm-gated, schema-aware servcheck host set
+* feature: Add an Actions column to the List view that opens a device detail dialog of intropage-style panels (host information, data collection timing, service checks, thresholds, last-hour syslog, and device links)
+* feature: Add a plugin_servcheck integration so a triggered/failing service check on a device promotes its hover status and adds a hover glyph linking to the failing check, alongside the existing thold and syslog integrations
 * feature: Adopt the Cacti plugin table API and relocate schema provisioning into includes/database.php
 * feature: Add a fleet-wide manifest.json with upgrade-time file pruning
 * feature: Consolidate per-theme override stylesheets from themes/ into css/

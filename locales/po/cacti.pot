@@ -6,9 +6,9 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: Cacti \n"
+"Project-Id-Version: Cacti 3.1\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-08 12:11-0500\n"
+"POT-Creation-Date: 2026-12-08 12:28-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -239,8 +239,7 @@ msgid "Dashboard '%s' Removed."
 msgstr ""
 
 #: includes/controller.php
-#, php-format
-msgid "Dashboard '%s' is not owned by you."
+msgid "The Dashboard is not owned by you."
 msgstr ""
 
 #: includes/controller.php
