@@ -57,7 +57,7 @@
 
 .mon_icon.deviceUp { color: #5cc46a !important; }
 
-.monitorStatus.deviceUp { background-color: #2f6a2a; }
+.monitorStatus.deviceUp { background-color: #2f6a2a; color: #ffffff !important; }
 
 .deviceThresholdFull {
 	background-color: rgba(242, 25, 36, 0.4);
