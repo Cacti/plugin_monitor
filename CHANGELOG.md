@@ -5,6 +5,7 @@ installation guidance and source-checked behavior.
 
 --- 3.1 ---
 
+* feature: Add an Emerald theme stylesheet (css/emerald.css) that matches the Emerald core theme's www.cacti.net palette
 * security: Require POST for the save, remove, mute and card-order actions so csrf-magic covers them, and only let a dashboard's owner save over it
 * security: Bind the plugin version lookup and the device_remove cleanup deletes as prepared statements instead of building them from the device list
 * security: Stop the Device Template grouping from putting the raw `template` request value into its device query, an SQL injection a viewer could use to read SNMP credentials of visible devices; the template filter is now validated as a numeric list
