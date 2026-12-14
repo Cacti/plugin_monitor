@@ -20,6 +20,15 @@ beforeAll(function () {
 	require_once __DIR__ . '/../../poller_functions.php';
 });
 
+it('returns no rebooted hosts or notification lists when the query fails', function () {
+	monitor_test_reset_db_mocks();
+	monitor_test_mock_db('db_fetch_assoc', 'plugin_monitor_uptime', false);
+	monitor_test_mock_db('db_fetch_assoc', 'plugin_notification_lists', false);
+
+	expect(getRebootedHosts())->toBe([])
+		->and(getNotificationListsMap())->toBe([]);
+});
+
 it('builds HTML and plain-text ping threshold notification intros', function () {
 	[$html, $text] = buildPingNotificationIntro(0);
 

@@ -48,15 +48,13 @@ function checkTholds(): array {
 	$thold_hosts  = [];
 
 	if (api_plugin_is_enabled('thold')) {
-		return array_rekey(
-			db_fetch_assoc('SELECT DISTINCT dl.host_id
-				FROM thold_data AS td
-				INNER JOIN data_local AS dl
-				ON td.local_data_id=dl.id
-				WHERE ' . getTholdWhere()),
-			'host_id',
-			'host_id'
-		);
+		$rows = db_fetch_assoc('SELECT DISTINCT dl.host_id
+			FROM thold_data AS td
+			INNER JOIN data_local AS dl
+			ON td.local_data_id=dl.id
+			WHERE ' . getTholdWhere());
+
+		return is_array($rows) ? array_rekey($rows, 'host_id', 'host_id') : [];
 	}
 
 	return $thold_hosts;
@@ -103,7 +101,7 @@ function getHostTriggeredServchecks(array $host): array {
 		$fail_predicate = '(triggered > 0 OR failures > 0)';
 	}
 
-	return db_fetch_assoc_prepared(
+	$tests = db_fetch_assoc_prepared(
 		"SELECT $select
 		FROM plugin_servcheck_test
 		WHERE enabled = 'on'
@@ -113,6 +111,8 @@ function getHostTriggeredServchecks(array $host): array {
 		ORDER BY triggered DESC, $check_col DESC",
 		[$host['hostname'], $host['hostname']]
 	);
+
+	return is_array($tests) ? $tests : [];
 }
 
 /**
@@ -146,18 +146,16 @@ function checkServchecks(): array {
 		$fail_predicate = '(sct.triggered > 0 OR sct.failures > 0)';
 	}
 
-	return array_rekey(
-		db_fetch_assoc("SELECT DISTINCT h.id
-			FROM host AS h
-			INNER JOIN plugin_servcheck_test AS sct
-			ON (sct.hostname = h.hostname OR sct.ipaddress = h.hostname)
-			WHERE sct.enabled = 'on'
-			AND sct.$check_col > 0
-			AND $fail_predicate
-			AND h.deleted = ''"),
-		'id',
-		'id'
-	);
+	$rows = db_fetch_assoc("SELECT DISTINCT h.id
+		FROM host AS h
+		INNER JOIN plugin_servcheck_test AS sct
+		ON (sct.hostname = h.hostname OR sct.ipaddress = h.hostname)
+		WHERE sct.enabled = 'on'
+		AND sct.$check_col > 0
+		AND $fail_predicate
+		AND h.deleted = ''");
+
+	return is_array($rows) ? array_rekey($rows, 'id', 'id') : [];
 }
 
 /**
@@ -185,6 +183,10 @@ function monitorTholdCounts(): array {
 		GROUP BY dl.host_id");
 
 	$map = [];
+
+	if (!is_array($rows)) {
+		return $map;
+	}
 
 	foreach ($rows as $row) {
 		$map[$row['host_id']] = [
@@ -235,6 +237,10 @@ function monitorServcheckCounts(): array {
 		GROUP BY h.id");
 
 	$map = [];
+
+	if (!is_array($rows)) {
+		return $map;
+	}
 
 	foreach ($rows as $row) {
 		$map[$row['host_id']] = [
@@ -573,17 +579,15 @@ function getHostsDownOrTriggeredByPermission(bool $prescan): array {
 
 		renderGroupConcat($sql_add_where, ' OR ', 'h.id', $triggered, 'AND h.status > 1');
 
-		$_SESSION['monitor_triggered'] = array_rekey(
-			db_fetch_assoc('SELECT td.host_id, COUNT(DISTINCT td.id) AS triggered
-				FROM thold_data AS td
-				INNER JOIN host AS h
-				ON td.host_id = h.id
-				WHERE ' . getTholdWhere() . '
-				AND h.deleted = ""
-				GROUP BY td.host_id'),
-			'host_id',
-			'triggered'
-		);
+		$triggered_rows = db_fetch_assoc('SELECT td.host_id, COUNT(DISTINCT td.id) AS triggered
+			FROM thold_data AS td
+			INNER JOIN host AS h
+			ON td.host_id = h.id
+			WHERE ' . getTholdWhere() . '
+			AND h.deleted = ""
+			GROUP BY td.host_id');
+
+		$_SESSION['monitor_triggered'] = is_array($triggered_rows) ? array_rekey($triggered_rows, 'host_id', 'triggered') : [];
 	}
 
 	$sql_where = "h.monitor = 'on'

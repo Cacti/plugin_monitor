@@ -765,17 +765,17 @@ function monitorGetSelectedTemplates(): array {
  */
 function monitorGetDashboardOptions(): array {
 	$dashboards = [0 => __('Unsaved', 'monitor')];
-	$dashboards += array_rekey(
-		db_fetch_assoc_prepared(
-			'SELECT id, name
-            FROM plugin_monitor_dashboards
-            WHERE user_id = 0 OR user_id = ?
-            ORDER BY name',
-			[$_SESSION['sess_user_id']]
-		),
-		'id',
-		'name'
+	$rows       = db_fetch_assoc_prepared(
+		'SELECT id, name
+		FROM plugin_monitor_dashboards
+		WHERE user_id = 0 OR user_id = ?
+		ORDER BY name',
+		[$_SESSION['sess_user_id']]
 	);
+
+	if (is_array($rows)) {
+		$dashboards += array_rekey($rows, 'id', 'name');
+	}
 
 	return $dashboards;
 }
@@ -899,13 +899,11 @@ function monitorRenderGroupingDropdowns(array $classes, array $criticalities, ar
 		$sites = [];
 
 		if (get_request_var('grouping') == 'site') {
-			$sites = array_rekey(
-				db_fetch_assoc('SELECT id, name
-                FROM sites
-                ORDER BY name'),
-				'id',
-				'name'
-			);
+			$site_rows = db_fetch_assoc('SELECT id, name
+				FROM sites
+				ORDER BY name');
+
+			$sites = is_array($site_rows) ? array_rekey($site_rows, 'id', 'name') : [];
 
 			if (cacti_sizeof($sites)) {
 				$sites_prefix = [-1 => __('All Sites', 'monitor')];
@@ -919,18 +917,15 @@ function monitorRenderGroupingDropdowns(array $classes, array $criticalities, ar
 
 	if (get_request_var('grouping') == 'template') {
 		$templates         = [];
-		$templates_allowed = array_rekey(
-			db_fetch_assoc('SELECT ht.id, ht.name, COUNT(gl.id) AS graphs
-                FROM host_template AS ht
-                INNER JOIN host AS h
-                ON h.host_template_id = ht.id
-                INNER JOIN graph_local AS gl
-                ON h.id = gl.host_id
-                GROUP BY ht.id
-                HAVING graphs > 0'),
-			'id',
-			'name'
-		);
+		$template_rows     = db_fetch_assoc('SELECT ht.id, ht.name, COUNT(gl.id) AS graphs
+			FROM host_template AS ht
+			INNER JOIN host AS h
+			ON h.host_template_id = ht.id
+			INNER JOIN graph_local AS gl
+			ON h.id = gl.host_id
+			GROUP BY ht.id
+			HAVING graphs > 0');
+		$templates_allowed = is_array($template_rows) ? array_rekey($template_rows, 'id', 'name') : [];
 
 		if (cacti_sizeof($templates_allowed)) {
 			// 0 = Non-Templated devices (host_template_id = 0). No selection

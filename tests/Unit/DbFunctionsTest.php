@@ -389,6 +389,16 @@ it('maps per-host threshold counts', function () {
 	expect($seen)->toContain('thold_data');
 });
 
+it('returns empty threshold data when the thold query fails', function () {
+	monitor_test_reset_db_mocks();
+	monitor_test_mock_db('api_plugin_is_enabled', 'thold', true);
+	monitor_test_mock_db('db_table_exists', 'thold_data', true);
+	monitor_test_mock_db('db_fetch_assoc', 'thold_data', false);
+
+	expect(monitorTholdCounts())->toBe([])
+		->and(checkTholds())->toBe([]);
+});
+
 it('returns empty service-check counts when servcheck is disabled', function () {
 	monitor_test_reset_db_mocks();
 

@@ -111,14 +111,14 @@ if ($warning_criticality > 0 || $alert_criticality > 0) {
 
 	flattenLists($global_list, $notify_list);
 
-	monitorDebug('Lists Flattened there are ' . sizeof($global_list) . ' Global Notifications and ' . sizeof($notify_list) . ' Notification List Notifications.');
+	monitorDebug('Lists Flattened there are ' . cacti_sizeof($global_list) . ' Global Notifications and ' . cacti_sizeof($notify_list) . ' Notification List Notifications.');
 
 	if (strlen(read_config_option('alert_email')) == 0) {
 		monitorDebug('WARNING: No Global List Defined.  Please set under Settings -> Thresholds');
 		cacti_log('WARNING: No Global Notification List defined.  Please set under Settings -> Thresholds', false, 'MONITOR');
 	}
 
-	if (cacti_sizeof($global_list) || sizeof($notify_list)) {
+	if (cacti_sizeof($global_list) || cacti_sizeof($notify_list)) {
 		// array of email[list|'g'] = true;
 		$notification_emails = getEmailsAndLists($lists);
 
