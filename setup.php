@@ -420,7 +420,7 @@ function monitor_device_action_execute($action) {
 
 	if ($selected_items != false) {
 		if ($action == 'monitor_enable' || $action == 'monitor_disable') {
-			for ($i = 0; ($i < count($selected_items)); $i++) {
+			for ($i = 0; ($i < cacti_count($selected_items)); $i++) {
 				if ($action == 'monitor_enable') {
 					db_execute_prepared('UPDATE host
 						SET monitor = "on"
@@ -436,7 +436,7 @@ function monitor_device_action_execute($action) {
 				}
 			}
 		} else {
-			for ($i = 0; ($i < count($selected_items)); $i++) {
+			for ($i = 0; ($i < cacti_count($selected_items)); $i++) {
 				foreach (monitor_device_settings_fields() as $field_name) {
 					if (isset_request_var("t_$field_name")) {
 						if ($field_name == 'monitor_alert_baseline') {
@@ -496,7 +496,7 @@ function monitor_device_remove($devices) {
 	$ids = array_map(intval(...), array_values($devices));
 
 	if (cacti_sizeof($ids)) {
-		$in = implode(',', array_fill(0, count($ids), '?'));
+		$in = implode(',', array_fill(0, cacti_count($ids), '?'));
 
 		db_execute_prepared("DELETE FROM plugin_monitor_notify_history WHERE host_id IN ($in)", $ids);
 		db_execute_prepared("DELETE FROM plugin_monitor_reboot_history WHERE host_id IN ($in)", $ids);

@@ -97,17 +97,20 @@ function purgeOrphanMonitorRows(string $table_name): void {
  * @return array
  */
 function getRebootedHosts(): array {
-	return db_fetch_assoc('SELECT h.id, h.description,
-        h.hostname, h.snmp_sysUpTimeInstance, mu.uptime
-        FROM host AS h
-        LEFT JOIN plugin_monitor_uptime AS mu
-        ON h.id = mu.host_id
-        WHERE h.snmp_version > 0
-        AND status IN (2,3)
-        AND h.deleted = ""
-        AND h.monitor = "on"
-        AND (mu.uptime IS NULL OR mu.uptime > h.snmp_sysUpTimeInstance)
-        AND h.snmp_sysUpTimeInstance > 0');
+	$hosts = db_fetch_assoc('SELECT h.id, h.description,
+		h.hostname, h.snmp_sysUpTimeInstance, mu.uptime
+		FROM host AS h
+		LEFT JOIN plugin_monitor_uptime AS mu
+		ON h.id = mu.host_id
+		WHERE h.snmp_version > 0
+		AND status IN (2,3)
+		AND h.deleted = ""
+		AND h.monitor = "on"
+		AND (mu.uptime IS NULL OR mu.uptime > h.snmp_sysUpTimeInstance)
+		AND h.snmp_sysUpTimeInstance > 0');
+
+	// db_fetch_assoc() returns false when the query fails
+	return is_array($hosts) ? $hosts : [];
 }
 
 /**
@@ -116,13 +119,11 @@ function getRebootedHosts(): array {
  * @return array
  */
 function getNotificationListsMap(): array {
-	return array_rekey(
-		db_fetch_assoc('SELECT id, emails
-            FROM plugin_notification_lists
-            ORDER BY id'),
-		'id',
-		'emails'
-	);
+	$lists = db_fetch_assoc('SELECT id, emails
+		FROM plugin_notification_lists
+		ORDER BY id');
+
+	return is_array($lists) ? array_rekey($lists, 'id', 'emails') : [];
 }
 
 /**
@@ -594,7 +595,7 @@ function buildNotificationStatus(array $alert_hosts, array $warn_hosts): string 
 	$status = '';
 
 	if (cacti_sizeof($alert_hosts)) {
-		$status = sizeof($alert_hosts) . ' Alert Notifications';
+		$status = cacti_sizeof($alert_hosts) . ' Alert Notifications';
 	}
 
 	if (cacti_sizeof($warn_hosts)) {
@@ -602,7 +603,7 @@ function buildNotificationStatus(array $alert_hosts, array $warn_hosts): string 
 			$status .= ', and ';
 		}
 
-		$status .= sizeof($warn_hosts) . ' Warning Notifications';
+		$status .= cacti_sizeof($warn_hosts) . ' Warning Notifications';
 	}
 
 	return $status;
@@ -633,7 +634,7 @@ function processEmail(string $email, array $lists, array $global_list, array $no
 	monitorDebug('Lists Processed');
 
 	normalizeAndLogNotificationHosts($alert_hosts, $warn_hosts);
-	monitorDebug('Found ' . sizeof($alert_hosts) . ' Alert Hosts, and ' . sizeof($warn_hosts) . ' Warn Hosts');
+	monitorDebug('Found ' . cacti_sizeof($alert_hosts) . ' Alert Hosts, and ' . cacti_sizeof($warn_hosts) . ' Warn Hosts');
 
 	if (!cacti_sizeof($alert_hosts) && !cacti_sizeof($warn_hosts)) {
 		return;

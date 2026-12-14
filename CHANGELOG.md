@@ -3,6 +3,8 @@
 Documentation update (unreleased): Refresh README release/source compatibility,
 installation guidance and source-checked behavior.
 
+* bug: Stop the monitor poller dying with "getRebootedHosts(): Return value must be of type array, false returned" when a database query fails; every function and loop that consumes a db_fetch_assoc() result now treats a failed (false) query as an empty result, and the remaining raw sizeof()/count() calls use cacti_sizeof()/cacti_count()
+
 --- 3.1.1 ---
 
 * feature#313: Add an Emerald theme stylesheet (css/emerald.css) that matches the Emerald core theme's www.cacti.net palette, so the Monitor board, legend and grouping cards follow the Emerald colours instead of falling back to the light defaults
