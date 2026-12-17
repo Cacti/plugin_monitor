@@ -33,7 +33,7 @@ it('refuses to save over a dashboard owned by another user', function () {
 	expect(monitor_test_dashboard_saves())->toBe([])
 		->and(get_request_var('dashboard'))->toBe('0')
 		->and($GLOBALS['__test_messages'])->toBe([
-			['id' => 'monitornotsaved', 'text' => 'Dashboard \'%s\' could not be Saved!', 'level' => MESSAGE_LEVEL_ERROR],
+			['id' => 'monitornotsaved', 'text' => 'Dashboard \'Mine\' could not be Saved!', 'level' => MESSAGE_LEVEL_ERROR],
 		]);
 });
 
@@ -58,7 +58,9 @@ it('saves a dashboard the user owns', function () {
 		->and($saves[0]['table'])->toBe('plugin_monitor_dashboards')
 		->and($saves[0]['data']['id'])->toBe(7)
 		->and($saves[0]['data']['user_id'])->toBe(5)
-		->and(array_column($GLOBALS['__test_messages'], 'level'))->toBe([MESSAGE_LEVEL_INFO]);
+		->and($GLOBALS['__test_messages'])->toBe([
+			['id' => 'monitorsaved', 'text' => 'Dashboard \'Mine\' has been Saved!', 'level' => MESSAGE_LEVEL_INFO],
+		]);
 });
 
 it('ignores a forged user when creating a dashboard', function () {

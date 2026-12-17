@@ -386,14 +386,25 @@ if (!function_exists('html_escape')) {
 }
 
 if (!function_exists('__')) {
-	function __($text, $domain = '') {
-		return $text;
+	/*
+	 * Mirrors core __(): every argument after the text feeds sprintf(), and
+	 * the last one also names the text domain. A stand-in that returned the
+	 * text unformatted would hide a domain filling a %s placeholder.
+	 */
+	function __(...$args) {
+		$text = (string) array_shift($args);
+
+		if ($args === [] || strpos($text, '%') === false) {
+			return $text;
+		}
+
+		return vsprintf($text, $args);
 	}
 }
 
 if (!function_exists('__esc')) {
-	function __esc($text, $domain = '') {
-		return htmlspecialchars($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+	function __esc(...$args) {
+		return htmlspecialchars(__(...$args), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	}
 }
 
