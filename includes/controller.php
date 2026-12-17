@@ -1273,10 +1273,10 @@ function saveSettings(): void {
 		}
 
 		if (!empty($id)) {
-			raise_message('monitorsaved', sprintf(__('Dashboard \'%s\' has been Saved!', 'monitor'), $name), MESSAGE_LEVEL_INFO);
+			raise_message('monitorsaved', __('Dashboard \'%s\' has been Saved!', $name, 'monitor'), MESSAGE_LEVEL_INFO);
 			set_request_var('dashboard', $id);
 		} else {
-			raise_message('monitornotsaved', sprintf(__('Dashboard \'%s\' could not be Saved!', 'monitor'), $name), $level);
+			raise_message('monitornotsaved', __('Dashboard \'%s\' could not be Saved!', $name, 'monitor'), $level);
 			set_request_var('dashboard', '0');
 		}
 	}

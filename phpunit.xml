@@ -28,7 +28,6 @@
     <source>
         <include>
             <file>setup.php</file>
-            <file>includes/controller.php</file>
             <file>includes/functions.php</file>
             <file>poller_functions.php</file>
         </include>

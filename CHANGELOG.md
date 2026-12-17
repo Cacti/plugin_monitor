@@ -6,7 +6,6 @@ installation guidance and source-checked behavior.
 --- 3.1.2 ---
 
 * issue#318: Stop the monitor poller dying with "getRebootedHosts(): Return value must be of type array, false returned" when a database query fails; the poller and the Monitor pages now treat a failed query as an empty result
-* issue#320: Format translated dashboard save messages after translation so the name placeholder is replaced and the monitor text domain is passed correctly
 
 --- 3.1.1 ---
 

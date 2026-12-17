@@ -38,6 +38,6 @@ it('builds HTML and plain-text ping threshold notification intros', function () 
 
 	[$htmlFreq, $textFreq] = buildPingNotificationIntro(15);
 
-	expect($htmlFreq)->toContain('every %d minutes')
-		->and($textFreq)->toContain('every %d minutes');
+	expect($htmlFreq)->toContain('every 15 minutes')
+		->and($textFreq)->toContain('every 15 minutes');
 });
