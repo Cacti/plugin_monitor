@@ -7,7 +7,7 @@
 
 /*
  * Unit coverage for monitor_config_settings() in setup.php. Text domain usage
- * is covered for the whole plugin by I18nTextDomainTest.php.
+ * is covered for the whole plugin by i18n_text_domain_test.php.
  */
 
 beforeAll(function () {
