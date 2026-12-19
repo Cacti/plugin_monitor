@@ -1217,10 +1217,6 @@ function saveSettings(): void {
 						set_user_setting('monitor_tree', get_request_var('tree'));
 
 						break;
-					case 'mute':
-						set_user_setting('monitor_mute', get_request_var('mute'));
-
-						break;
 					case 'site':
 						set_user_setting('monitor_site', get_request_var('site'));
 
