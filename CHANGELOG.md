@@ -3,6 +3,10 @@
 Documentation update (unreleased): Refresh README release/source compatibility,
 installation guidance and source-checked behavior.
 
+--- develop ---
+
+* issue#328: Keep the stored uptimes when a query for rebooted devices or notification lists fails, so the reboot alert is sent at the next poll
+
 --- 3.1.2 ---
 
 * issue#318: Stop the monitor poller dying with "getRebootedHosts(): Return value must be of type array, false returned" when a database query fails; the poller and the Monitor pages now treat a failed query as an empty result
