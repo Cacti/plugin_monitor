@@ -94,9 +94,9 @@ function purgeOrphanMonitorRows(string $table_name): void {
 /**
  * Get monitored hosts whose uptime indicates a reboot.
  *
- * @return array
+ * @return array|null Null when the query fails.
  */
-function getRebootedHosts(): array {
+function getRebootedHosts(): ?array {
 	$hosts = db_fetch_assoc('SELECT h.id, h.description,
 		h.hostname, h.snmp_sysUpTimeInstance, mu.uptime
 		FROM host AS h
@@ -110,20 +110,20 @@ function getRebootedHosts(): array {
 		AND h.snmp_sysUpTimeInstance > 0');
 
 	// db_fetch_assoc() returns false when the query fails
-	return is_array($hosts) ? $hosts : [];
+	return is_array($hosts) ? $hosts : null;
 }
 
 /**
  * Fetch notification lists and map id to email string.
  *
- * @return array
+ * @return array|null Null when the query fails.
  */
-function getNotificationListsMap(): array {
+function getNotificationListsMap(): ?array {
 	$lists = db_fetch_assoc('SELECT id, emails
 		FROM plugin_notification_lists
 		ORDER BY id');
 
-	return is_array($lists) ? array_rekey($lists, 'id', 'emails') : [];
+	return is_array($lists) ? array_rekey($lists, 'id', 'emails') : null;
 }
 
 /**
@@ -173,13 +173,22 @@ function addTholdRebootRecipients(array &$reboot_emails, mixed $host_id, array $
  * @param array $rebooted_hosts Rebooted host rows.
  * @param array $alert_emails   Global alert email list.
  *
- * @return array
+ * @return array|null Null when the notification lists cannot be read.
  */
-function buildRebootEmailMap(array $rebooted_hosts, array $alert_emails): array {
+function buildRebootEmailMap(array $rebooted_hosts, array $alert_emails): ?array {
 	$reboot_emails      = [];
 	$notification_lists = getNotificationListsMap();
 	$monitor_list       = read_config_option('monitor_list');
 	$monitor_thold      = read_config_option('monitor_reboot_thold');
+
+	if ($notification_lists === null) {
+		// only a configured list, or thold's per device lists, needs the map
+		if (!empty($monitor_list) || $monitor_thold == 'on') {
+			return null;
+		}
+
+		$notification_lists = [];
+	}
 
 	foreach ($rebooted_hosts as $host) {
 		db_execute_prepared(
@@ -252,14 +261,22 @@ function monitorUptimeChecker(): array {
 	purgeOrphanMonitorRows('plugin_monitor_reboot_history');
 
 	$rebooted_hosts = getRebootedHosts();
+	$reboot_emails  = [];
 
 	if (cacti_sizeof($rebooted_hosts)) {
 		$reboot_emails = buildRebootEmailMap($rebooted_hosts, $alert_emails);
-		sendRebootNotifications($reboot_emails);
 	}
 
-	// Freshen the uptimes
-	db_execute('REPLACE INTO plugin_monitor_uptime
+	// A failed read keeps the stored uptimes, so the next poll sees the reboot again
+	if ($rebooted_hosts === null || $reboot_emails === null) {
+		$rebooted_hosts = [];
+
+		cacti_log('WARNING: Stored uptimes were not refreshed, as the reboot check could not read its data', false, 'MONITOR');
+	} else {
+		sendRebootNotifications($reboot_emails);
+
+		// Freshen the uptimes
+		db_execute('REPLACE INTO plugin_monitor_uptime
         (host_id, uptime)
         SELECT id, snmp_sysUpTimeInstance
         FROM host
@@ -268,6 +285,7 @@ function monitorUptimeChecker(): array {
         AND deleted = ""
         AND monitor = "on"
         AND snmp_sysUpTimeInstance > 0');
+	}
 
 	// Log Recently Down
 	db_execute('INSERT IGNORE INTO plugin_monitor_notify_history
