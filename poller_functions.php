@@ -134,9 +134,9 @@ function getNotificationListsMap(): ?array {
  * @param array      $alert_emails       Global alert email list.
  * @param array      $notification_lists Map of notification list id to emails.
  *
- * @return void
+ * @return bool False when the device settings cannot be read.
  */
-function addTholdRebootRecipients(array &$reboot_emails, mixed $host_id, array $alert_emails, array $notification_lists): void {
+function addTholdRebootRecipients(array &$reboot_emails, mixed $host_id, array $alert_emails, array $notification_lists): bool {
 	$notify = db_fetch_row_prepared(
 		'SELECT thold_send_email, thold_host_email
         FROM host
@@ -144,8 +144,13 @@ function addTholdRebootRecipients(array &$reboot_emails, mixed $host_id, array $
 		[$host_id]
 	);
 
+	// db_fetch_row_prepared() returns false when the query fails
+	if ($notify === false) {
+		return false;
+	}
+
 	if (!cacti_sizeof($notify)) {
-		return;
+		return true;
 	}
 
 	switch ($notify['thold_send_email']) {
@@ -165,6 +170,8 @@ function addTholdRebootRecipients(array &$reboot_emails, mixed $host_id, array $
 		default:
 			break;
 	}
+
+	return true;
 }
 
 /**
@@ -173,7 +180,7 @@ function addTholdRebootRecipients(array &$reboot_emails, mixed $host_id, array $
  * @param array $rebooted_hosts Rebooted host rows.
  * @param array $alert_emails   Global alert email list.
  *
- * @return array|null Null when the notification lists cannot be read.
+ * @return array|null Null when the recipients cannot be read.
  */
 function buildRebootEmailMap(array $rebooted_hosts, array $alert_emails): ?array {
 	$reboot_emails      = [];
@@ -191,18 +198,21 @@ function buildRebootEmailMap(array $rebooted_hosts, array $alert_emails): ?array
 	}
 
 	foreach ($rebooted_hosts as $host) {
+		monitorAddNotificationList($reboot_emails, $monitor_list, $host['id'], $notification_lists);
+
+		if ($monitor_thold == 'on' && !addTholdRebootRecipients($reboot_emails, $host['id'], $alert_emails, $notification_lists)) {
+			return null;
+		}
+	}
+
+	// recorded only once every recipient is known, so the next poll does not record a reboot twice
+	foreach ($rebooted_hosts as $host) {
 		db_execute_prepared(
 			'INSERT INTO plugin_monitor_reboot_history
             (host_id, reboot_time)
             VALUES (?, ?)',
 			[$host['id'], date(MONITOR_DATE_TIME_FORMAT, time() - intval($host['snmp_sysUpTimeInstance']))]
 		);
-
-		monitorAddNotificationList($reboot_emails, $monitor_list, $host['id'], $notification_lists);
-
-		if ($monitor_thold == 'on') {
-			addTholdRebootRecipients($reboot_emails, $host['id'], $alert_emails, $notification_lists);
-		}
 	}
 
 	return $reboot_emails;
