@@ -5,6 +5,7 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* issue#330: Keep the stored uptimes when the recipient settings of a rebooted device cannot be read, so the reboot alert is sent at the next poll
 * issue#328: Keep the stored uptimes when a query for rebooted devices or notification lists fails, so the reboot alert is sent at the next poll
 
 --- 3.1.2 ---

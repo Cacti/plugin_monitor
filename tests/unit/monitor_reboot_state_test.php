@@ -86,3 +86,37 @@ it('refreshes the stored uptimes when no device rebooted', function () {
 	expect($reboots)->toBe(0)
 		->and(monitor_test_reboot_state_writes('REPLACE INTO plugin_monitor_uptime'))->toHaveCount(1);
 });
+
+it('keeps the stored uptimes when a device recipient read fails', function () {
+	$GLOBALS['__test_config_options']['monitor_reboot_thold'] = 'on';
+
+	monitor_test_mock_db('db_fetch_assoc', 'LEFT JOIN plugin_monitor_uptime', [
+		['id' => 4, 'snmp_sysUpTimeInstance' => 100],
+		['id' => 5, 'snmp_sysUpTimeInstance' => 100],
+	]);
+	monitor_test_mock_db('db_fetch_row_prepared', 'thold_send_email', static function ($sql, $params) {
+		return $params === [5] ? false : ['thold_send_email' => '1', 'thold_host_email' => 0];
+	});
+
+	[$reboots] = monitorUptimeChecker();
+
+	expect($reboots)->toBe(0)
+		->and(monitor_test_reboot_state_writes('INSERT INTO plugin_monitor_reboot_history'))->toBe([])
+		->and(monitor_test_reboot_state_writes('REPLACE INTO plugin_monitor_uptime'))->toBe([])
+		->and(implode("\n", $GLOBALS['__test_cacti_log']))->toContain('WARNING: Stored uptimes were not refreshed');
+});
+
+it('refreshes the stored uptimes when a rebooted device has no recipient row', function () {
+	$GLOBALS['__test_config_options']['monitor_reboot_thold'] = 'on';
+
+	monitor_test_mock_db('db_fetch_assoc', 'LEFT JOIN plugin_monitor_uptime', [
+		['id' => 4, 'snmp_sysUpTimeInstance' => 100],
+	]);
+	monitor_test_mock_db('db_fetch_row_prepared', 'thold_send_email', []);
+
+	[$reboots] = monitorUptimeChecker();
+
+	expect($reboots)->toBe(1)
+		->and(monitor_test_reboot_state_writes('INSERT INTO plugin_monitor_reboot_history'))->toHaveCount(1)
+		->and(monitor_test_reboot_state_writes('REPLACE INTO plugin_monitor_uptime'))->toHaveCount(1);
+});
