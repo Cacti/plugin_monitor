@@ -103,6 +103,31 @@ it('counts only down or triggered devices of the chosen criticality', function (
 	'high and above, triggered too'   => [['crit' => '3', 'status' => '1'], [2, 4]],
 ]);
 
+it('finds no device for a tree filter or a threshold filter that matches none', function (array $filter, array $listed, array $down) {
+	// 1 up and 2 down on tree 3, no threshold is triggered
+	monitor_test_query("INSERT INTO host (id, description, status) VALUES (1,'a',3), (2,'b',1)");
+	monitor_test_query('INSERT INTO graph_tree_items (id, graph_tree_id, host_id) VALUES (1, 3, 1), (2, 3, 2), (3, 4, 0)');
+
+	// Like core, the readers return NULL when GROUP_CONCAT() has no rows.
+	$cell = static fn ($sql, $params = []) => monitor_test_query($sql, $params ?? [])->fetchColumn();
+	monitor_test_mock_db('db_fetch_cell', '', $cell);
+	monitor_test_mock_db('db_fetch_cell_prepared', '', $cell);
+	$GLOBALS['__test_allowed_devices'] = static fn ($sql_where) => monitor_test_query("SELECT h.id FROM host AS h WHERE $sql_where")->fetchAll(PDO::FETCH_ASSOC);
+
+	test_set_request($filter + ['grouping' => 'tree', 'tree' => '-1', 'crit' => '-1', 'status' => '-1', 'rfilter' => '', 'events' => '']);
+
+	$sql_where = $sql_join = '';
+	renderWhereJoin($sql_where, $sql_join);
+
+	expect(monitor_test_query("SELECT DISTINCT h.id FROM host AS h $sql_join $sql_where ORDER BY h.id")->fetchAll(PDO::FETCH_COLUMN))->toEqual($listed)
+		->and(getHostsDownOrTriggeredByPermission(false))->toBe($down);
+})->with([
+	'tree with devices'                          => [['tree' => '3'], [1, 2], [2]],
+	'tree without devices'                       => [['tree' => '4'], [], [2]],
+	'Non-Tree Devices, every device on a tree'   => [['tree' => '-2'], [], [2]],
+	'status filter, no threshold is triggered'   => [['grouping' => 'site', 'status' => '1'], [1, 2], [2]],
+]);
+
 it('lists devices without a template when grouping by template', function (string $template, array $expected) {
 	monitor_test_query("INSERT INTO host_template VALUES (5, 'Router')");
 	monitor_test_query("INSERT INTO host (id, description, host_template_id) VALUES (1,'a',5), (2,'b',0), (3,'c',77)");

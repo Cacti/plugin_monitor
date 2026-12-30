@@ -37,12 +37,12 @@ it('joins onto an existing clause rather than replacing it', function () {
 	expect($where)->toStartWith('h.disabled = ""')->and($where)->toContain(' AND ');
 });
 
-it('adds nothing when the id list is empty', function () {
+it('matches no device when the id list is empty', function (?string $ids) {
 	$where = '';
-	renderGroupConcat($where, ' AND ', 'h.id', '');
+	renderGroupConcat($where, ' AND ', 'h.id', $ids);
 
-	expect($where)->toBe('');
-});
+	expect($where)->toBe('(h.id IN(0) )');
+})->with(['NULL' => [null], 'empty text' => [''], 'commas only' => [',,']]);
 
 it('collapses the doubled commas GROUP_CONCAT can produce', function () {
 	$where = '';

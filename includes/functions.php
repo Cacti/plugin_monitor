@@ -255,23 +255,23 @@ function monitorServcheckCounts(): array {
 /**
  * Append an IN-clause fragment to an existing SQL where string.
  *
- * @param string $sql_where  SQL where fragment, updated in place.
- * @param string $sql_join   Join token used between predicates (e.g. AND/OR).
- * @param string $sql_field  Field name to compare with IN list.
- * @param string $sql_data   Comma-delimited values for the IN list.
- * @param string $sql_suffix Optional suffix appended inside predicate.
+ * @param string      $sql_where  SQL where fragment, updated in place.
+ * @param string      $sql_join   Join token used between predicates (e.g. AND/OR).
+ * @param string      $sql_field  Field name to compare with IN list.
+ * @param string|null $sql_data   Comma-delimited values for the IN list. An empty list matches nothing.
+ * @param string      $sql_suffix Optional suffix appended inside predicate.
  *
  * @return void
  */
-function renderGroupConcat(string &$sql_where, string $sql_join, string $sql_field, string $sql_data, string $sql_suffix = ''): void {
-	// Remove empty entries if something was returned
-	if (!empty($sql_data)) {
-		$sql_data = trim(str_replace(',,', ',', $sql_data), ',');
+function renderGroupConcat(string &$sql_where, string $sql_join, string $sql_field, ?string $sql_data, string $sql_suffix = ''): void {
+	$sql_data = trim(str_replace(',,', ',', $sql_data ?? ''), ',');
 
-		if (!empty($sql_data)) {
-			$sql_where .= ($sql_where != '' ? $sql_join : '') . "($sql_field IN($sql_data) $sql_suffix)";
-		}
+	// GROUP_CONCAT() gives NULL when no row matches; no device has the id 0
+	if ($sql_data == '') {
+		$sql_data = '0';
 	}
+
+	$sql_where .= ($sql_where != '' ? $sql_join : '') . "($sql_field IN($sql_data) $sql_suffix)";
 }
 
 /**
