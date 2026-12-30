@@ -1350,6 +1350,20 @@ function monitor_api_device_save($save) {
 		$save['monitor_icon'] = '';
 	}
 
+	// The CLI and other pages save a device without these fields. Leave them out, so that a stored device keeps its values.
+	if (!empty($save['id'])) {
+		foreach (['monitor_text', 'monitor_criticality', 'monitor_warn', 'monitor_alert', 'monitor_icon'] as $field) {
+			if (!isset_request_var($field)) {
+				unset($save[$field]);
+			}
+		}
+
+		// The device form does not send the checkbox when it is off, but then it sends the criticality.
+		if (!isset_request_var('monitor') && !isset_request_var('monitor_criticality')) {
+			unset($save['monitor']);
+		}
+	}
+
 	if (!isempty_request_var('monitor_alert_baseline') && !empty($save['id'])) {
 		$cur_time = db_fetch_cell_prepared('SELECT cur_time
 			FROM host
