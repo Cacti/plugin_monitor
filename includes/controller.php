@@ -1155,6 +1155,9 @@ function saveSettings(): void {
 		$save_db = false;
 	}
 
+	// monitor.php has validated and decoded this once; the next pass would decode a literal like 'c3cx' again.
+	$rfilter = get_nfilter_request_var('rfilter');
+
 	validateRequestVars();
 
 	if (!$save_db) {
@@ -1227,6 +1230,8 @@ function saveSettings(): void {
 	} else {
 		$vars = [
 			'refresh'  => get_request_var('refresh'),
+			// encoded like the page posts it, because loading a dashboard decodes it
+			'rfilter'  => base64_encode($rfilter),
 			'grouping' => get_request_var('grouping'),
 			'view'     => get_request_var('view'),
 			'rows'     => get_request_var('rows'),
@@ -1793,8 +1798,8 @@ function monitorPanelHostInfo(array $host, array $iclasses): string {
 	$body .= monitorPanelRow(__('Device Template', 'monitor'), html_escape($tmpl != '' ? $tmpl : __('None', 'monitor')));
 	$body .= monitorPanelRow(__('Location', 'monitor'), html_escape($host['location'] != '' ? $host['location'] : __('Unspecified', 'monitor')));
 
-	if (isset($host['snmp_sysUptimeInstance']) && $host['snmp_sysUptimeInstance'] > 0) {
-		$body .= monitorPanelRow(__('SNMP Uptime', 'monitor'), html_escape(monitorPrintHostTime($host['snmp_sysUptimeInstance'])));
+	if (isset($host['snmp_sysUpTimeInstance']) && $host['snmp_sysUpTimeInstance'] > 0) {
+		$body .= monitorPanelRow(__('SNMP Uptime', 'monitor'), html_escape(monitorPrintHostTime($host['snmp_sysUpTimeInstance'])));
 	}
 
 	if (isset($host['snmp_sysContact']) && $host['snmp_sysContact'] != '') {
@@ -2018,7 +2023,7 @@ function monitorSyslogRecentForHost(array $host, array $config): ?array {
 	}
 
 	$rows = syslog_db_fetch_assoc_prepared(
-		"SELECT logtime, message
+		"SELECT logtime, logmsg AS message
 		FROM syslog_logs
 		WHERE host = ?
 		AND logtime > DATE_SUB(NOW(), INTERVAL 1 HOUR)

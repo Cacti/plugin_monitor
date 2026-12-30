@@ -102,3 +102,40 @@ it('counts only down or triggered devices of the chosen criticality', function (
 	'any criticality, triggered too'  => [['status' => '1'], [2, 3, 4, 5]],
 	'high and above, triggered too'   => [['crit' => '3', 'status' => '1'], [2, 4]],
 ]);
+
+it('lists devices without a template when grouping by template', function (string $template, array $expected) {
+	monitor_test_query("INSERT INTO host_template VALUES (5, 'Router')");
+	monitor_test_query("INSERT INTO host (id, description, host_template_id) VALUES (1,'a',5), (2,'b',0), (3,'c',77)");
+
+	$ids = null;
+	monitor_test_mock_db('db_fetch_assoc', 'host_template_name', static function ($sql) use (&$ids) {
+		$ids = monitor_test_query($sql)->fetchAll(PDO::FETCH_COLUMN);
+		sort($ids);
+
+		return [];
+	});
+
+	test_set_request(['grouping' => 'template', 'template' => $template, 'view' => 'default', 'rows' => '50', 'page' => '1', 'crit' => '-1', 'status' => '-1']);
+	renderTemplate();
+
+	expect($ids)->toEqual($expected);
+})->with([
+	'all templates'         => ['', [1, 2, 3]],
+	'non-templated devices' => ['0', [2]],
+	'one template'          => ['5', [1]],
+	'both'                  => ['0,5', [1, 2]],
+]);
+
+it('shows the syslog messages of the last hour', function () {
+	$base = sys_get_temp_dir() . '/monitor-syslog-' . uniqid();
+	mkdir($base . '/plugins/syslog/includes', 0777, true);
+	touch($base . '/plugins/syslog/includes/database.php');
+	touch($base . '/plugins/syslog/setup.php');
+
+	monitor_test_query("INSERT INTO syslog_logs (logtime, logmsg, host) VALUES
+		(NOW() - INTERVAL 5 MINUTE, 'link down', 'sw1'), (NOW() - INTERVAL 2 HOUR, 'old', 'sw1'), (NOW(), 'other', 'sw2')");
+
+	$rows = monitorSyslogRecentForHost(['hostname' => 'sw1'], ['base_path' => $base]);
+
+	expect(array_column($rows, 'message'))->toBe(['link down']);
+});
