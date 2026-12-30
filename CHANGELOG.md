@@ -7,6 +7,7 @@ installation guidance and source-checked behavior.
 
 * issue#330: Keep the stored uptimes when the recipient settings of a rebooted device cannot be read, so the reboot alert is sent at the next poll
 * issue#328: Keep the stored uptimes when a query for rebooted devices or notification lists fails, so the reboot alert is sent at the next poll
+* issue#332: Keep the notification and reboot history when "Notification/Reboot Log Retention" is "Indefinitely"; it was emptied at every poll. History that was already deleted cannot be restored
 
 --- 3.1.2 ---
 
