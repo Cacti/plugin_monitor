@@ -363,7 +363,9 @@ if (!function_exists('set_config_option')) {
 
 if (!function_exists('get_allowed_devices')) {
 	function get_allowed_devices($sql_where = '', $sql_order = 'description', $sql_limit = '', &$total_rows = 0, $user = 0, $host_id = 0) {
-		return $GLOBALS['__test_allowed_devices'] ?? array();
+		$devices = $GLOBALS['__test_allowed_devices'] ?? array();
+
+		return is_callable($devices) ? $devices($sql_where) : $devices;
 	}
 }
 

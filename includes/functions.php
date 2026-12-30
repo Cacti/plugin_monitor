@@ -547,11 +547,7 @@ function getHostsDownOrTriggeredByPermission(bool $prescan): array {
 
 	$result = [];
 
-	if (get_request_var('crit') > 0) {
-		$sql_add_where = 'monitor_criticality >= ' . get_request_var('crit');
-	} else {
-		$sql_add_where = '';
-	}
+	$sql_add_where = '';
 
 	if (get_request_var('grouping') == 'tree') {
 		if (get_request_var('tree') > 0) {
@@ -595,6 +591,10 @@ function getHostsDownOrTriggeredByPermission(bool $prescan): array {
 		AND h.deleted = ''
 		AND ((h.status < " . $PreScanValue . ' AND (h.availability_method > 0 OR h.snmp_version > 0)) ' .
 	($sql_add_where != '' ? ' OR (' . $sql_add_where . '))' : ')');
+
+	if (get_request_var('crit') > 0) {
+		$sql_where .= ' AND h.monitor_criticality >= ' . get_request_var('crit');
+	}
 
 	// do a quick loop through to pull the hosts that are down
 	$hosts = get_allowed_devices($sql_where);
