@@ -533,11 +533,12 @@ function monitorDevicePermissionSql(bool $reset = false): string {
 /**
  * Return host ids that are down/triggered and visible to current user.
  *
- * @param bool $prescan Whether to use prescan severity threshold.
+ * @param bool $prescan           Whether to use prescan severity threshold.
+ * @param bool $all_criticalities Whether to ignore the criticality filter of the page.
  *
  * @return array
  */
-function getHostsDownOrTriggeredByPermission(bool $prescan): array {
+function getHostsDownOrTriggeredByPermission(bool $prescan, bool $all_criticalities = false): array {
 	global $render_style;
 	$PreScanValue = 2;
 
@@ -592,7 +593,7 @@ function getHostsDownOrTriggeredByPermission(bool $prescan): array {
 		AND ((h.status < " . $PreScanValue . ' AND (h.availability_method > 0 OR h.snmp_version > 0)) ' .
 	($sql_add_where != '' ? ' OR (' . $sql_add_where . '))' : ')');
 
-	if (get_request_var('crit') > 0) {
+	if (!$all_criticalities && get_request_var('crit') > 0) {
 		$sql_where .= ' AND h.monitor_criticality >= ' . get_request_var('crit');
 	}
 

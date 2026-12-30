@@ -303,3 +303,50 @@ it('does not leave the missing-setting marker in the settings cache', function (
 	expect(monitorReadMutedHosts())->toBe(MONITOR_MUTED_HOSTS_UNSET)
 		->and(isset($_SESSION['sess_user_config_array']))->toBeFalse();
 });
+
+/** Answers the device query from a list of down devices (id => criticality), with the criticality condition that it holds. */
+function monitor_test_down_devices(array $down): void {
+	$GLOBALS['__test_allowed_devices'] = static function ($sql_where) use ($down) {
+		$minimum = preg_match('/monitor_criticality >= (\d+)/', $sql_where, $found) ? (int) $found[1] : 0;
+
+		return array_map(static fn ($id) => ['id' => (string) $id], array_keys(array_filter($down, static fn ($criticality) => $criticality >= $minimum)));
+	};
+}
+
+it('keeps the acknowledgment of a down device that the criticality filter hides', function (array $down, string $muted, string $downhosts, string $mute) {
+	$_SESSION['sess_user_id'] = 1;
+	monitor_test_swap_muted_hosts();
+	monitor_test_down_devices($down);
+	saveMutedHosts([3, 7, 9]);
+	$GLOBALS['__test_user_settings']['monitor_mute'] = 'true';
+
+	// 3 is high, 7 is low, and 9 is up again.
+	test_set_request(['crit' => '3', 'grouping' => 'site', 'status' => '-1', 'mute' => 'true']);
+	findDownHosts();
+
+	expect($GLOBALS['__test_user_settings']['monitor_muted_hosts'])->toBe($muted)
+		->and(get_request_var('downhosts'))->toBe($downhosts)
+		->and($GLOBALS['__test_user_settings']['monitor_mute'])->toBe($mute);
+})->with([
+	'both are down'             => [[3 => 3, 7 => 1], '3,7', 'true', 'true'],
+	'only the hidden one'       => [[7 => 1], '7', 'false', 'true'],
+	'a new visible one is down' => [[3 => 3, 7 => 1, 12 => 4], '3,7', 'true', 'false'],
+	'none is down'              => [[], '', 'false', 'false'],
+]);
+
+it('keeps earlier acknowledgments when all devices of one criticality are muted', function () {
+	// 3 and 12 are high; 7 and 8 are low, and only 7 was acknowledged; 9 is up again.
+	monitor_test_down_devices([3 => 3, 7 => 1, 8 => 1, 12 => 4]);
+	saveMutedHosts([7, 9]);
+
+	test_set_request(['crit' => '3', 'grouping' => 'site', 'status' => '-1']);
+	muteAllHosts();
+
+	expect($_SESSION['monitor_muted_hosts'])->toBe([3, 7, 12])
+		->and($GLOBALS['__test_user_settings']['monitor_mute'])->toBe('true');
+
+	test_set_request(['crit' => '-1', 'grouping' => 'site', 'status' => '-1']);
+	muteAllHosts();
+
+	expect($_SESSION['monitor_muted_hosts'])->toBe([3, 7, 8, 12]);
+});

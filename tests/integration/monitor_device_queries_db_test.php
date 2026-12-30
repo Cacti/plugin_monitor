@@ -69,7 +69,7 @@ beforeEach(function () {
 		'thold_data'       => "id INT PRIMARY KEY, host_id INT NOT NULL, thold_enabled CHAR(3) NOT NULL DEFAULT 'on', thold_alert INT NOT NULL DEFAULT 0, thold_fail_count INT NOT NULL DEFAULT 0, thold_fail_trigger INT NOT NULL DEFAULT 1,
 			bl_alert INT NOT NULL DEFAULT 0, bl_fail_count INT NOT NULL DEFAULT 0, bl_fail_trigger INT NOT NULL DEFAULT 1",
 		'graph_tree_items' => 'id INT PRIMARY KEY, graph_tree_id INT NOT NULL, host_id INT NOT NULL',
-		'syslog_logs'      => "seq INT AUTO_INCREMENT PRIMARY KEY, logtime TIMESTAMP NOT NULL, logmsg VARCHAR(1024) NOT NULL, host VARCHAR(64) NOT NULL",
+		'syslog_logs'      => 'seq INT AUTO_INCREMENT PRIMARY KEY, logtime TIMESTAMP NOT NULL, logmsg VARCHAR(1024) NOT NULL, host VARCHAR(64) NOT NULL',
 	] as $name => $columns) {
 		monitor_test_query("CREATE OR REPLACE TEMPORARY TABLE $name ($columns)");
 	}
@@ -124,6 +124,31 @@ it('lists devices without a template when grouping by template', function (strin
 	'non-templated devices' => ['0', [2]],
 	'one template'          => ['5', [1]],
 	'both'                  => ['0,5', [1, 2]],
+]);
+
+it('keeps the meaning of a template choice that an older release saved', function (string $template, array $expected, array $selected) {
+	monitor_test_query("INSERT INTO host_template VALUES (5, 'Router')");
+	monitor_test_query("INSERT INTO host (id, description, host_template_id) VALUES (1,'a',5), (2,'b',0)");
+
+	$ids = null;
+	monitor_test_mock_db('db_fetch_assoc', 'host_template_name', static function ($sql) use (&$ids) {
+		$ids = monitor_test_query($sql)->fetchAll(PDO::FETCH_COLUMN);
+		sort($ids);
+
+		return [];
+	});
+	monitor_test_mock_db('db_fetch_cell_prepared', 'properties', json_encode(['vars' => ['grouping' => 'template', 'template' => $template]]));
+
+	test_set_request(['dashboard' => '7', 'view' => 'default', 'rows' => '50', 'page' => '1', 'crit' => '-1', 'status' => '-1', 'rfilter' => '']);
+	loadDashboardSettings();
+	renderTemplate();
+
+	expect($ids)->toEqual($expected)
+		->and(monitorGetSelectedTemplates())->toBe($selected);
+})->with([
+	'-2, Non-Templated Devices' => ['-2', [2], ['0']],
+	'-1, All Templates'         => ['-1', [1, 2], []],
+	'one template'              => ['5', [1], ['5']],
 ]);
 
 it('shows the syslog messages of the last hour', function () {

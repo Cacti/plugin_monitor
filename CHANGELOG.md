@@ -9,8 +9,8 @@ installation guidance and source-checked behavior.
 * issue#328: Keep the stored uptimes when a query for rebooted devices or notification lists fails, so the reboot alert is sent at the next poll
 * issue#332: Keep the notification and reboot history when "Notification/Reboot Log Retention" is "Indefinitely"; it was emptied at every poll. History that was already deleted cannot be restored
 * issue#332: Keep the monitor settings of a device when it is saved from the CLI or from another page or plugin; monitoring was turned off and its criticality, thresholds, notes and icon were cleared. Devices that already lost their settings must be configured again
-* issue#332: Count only down or triggered devices for the alarm when a criticality filter is set; every device of that criticality was counted as down, which started the alarm sound while all devices were up
-* issue#332: Show devices without a Device Template when the Monitor page is grouped by Device Template
+* issue#332: Count only down or triggered devices for the alarm when a criticality filter is set; every device of that criticality was counted as down, which started the alarm sound while all devices were up. A muted device that the filter hides stays muted while it is down
+* issue#332: Show devices without a Device Template when the Monitor page is grouped by Device Template. A saved choice of "Non-Templated Devices" from an older release still shows only those devices
 * issue#332: Show the SNMP uptime and the syslog messages of the last hour in the device detail
 * issue#332: Save the search filter with a dashboard. Dashboards that are already saved must be saved again to store it
 

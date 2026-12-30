@@ -324,18 +324,26 @@ function getMonitorSound(): string {
  * request after the query is therefore kept rather than overwritten from
  * this request's older view of which hosts are down.
  *
+ * The criticality filter limits the alarm, but a muted host that it hides is
+ * still down and must stay in the list.
+ *
  * @return void
  */
 function findDownHosts(): void {
 	$snapshot = monitorReadMutedHosts();
 	$dhosts   = getHostsDownOrTriggeredByPermission(false);
+	$all_down = get_request_var('crit') > 0 ? getHostsDownOrTriggeredByPermission(false, true) : $dhosts;
+
+	if (cacti_sizeof($all_down)) {
+		unmuteUpNonTriggeredHosts($all_down, $snapshot);
+	} else {
+		clearRecoveredMutedHosts($snapshot);
+	}
 
 	if (cacti_sizeof($dhosts)) {
 		set_request_var('downhosts', 'true');
 
 		if (isset($_SESSION['monitor_muted_hosts'])) {
-			unmuteUpNonTriggeredHosts($dhosts, $snapshot);
-
 			$unmuted_hosts = array_diff($dhosts, $_SESSION['monitor_muted_hosts']);
 
 			if (cacti_sizeof($unmuted_hosts)) {
@@ -348,7 +356,6 @@ function findDownHosts(): void {
 			set_request_var('mute', 'false');
 		}
 	} else {
-		clearRecoveredMutedHosts($snapshot);
 		set_request_var('downhosts', 'false');
 	}
 }
@@ -455,12 +462,17 @@ function monitorSwapMutedHosts(string $expected, string $value): bool {
 }
 
 /**
- * Mute all currently down/triggered hosts for the current user.
+ * Mute all currently down/triggered hosts that the page counts for the current user.
+ *
+ * Hosts that were muted before and are still down stay muted, also when the
+ * criticality filter hides them.
  *
  * @return void
  */
 function muteAllHosts(): void {
-	saveMutedHosts(getHostsDownOrTriggeredByPermission(false));
+	$still_muted = array_intersect($_SESSION['monitor_muted_hosts'] ?? [], getHostsDownOrTriggeredByPermission(false, true));
+
+	saveMutedHosts(array_merge(getHostsDownOrTriggeredByPermission(false), $still_muted));
 	muteUser();
 }
 
@@ -1405,6 +1417,11 @@ function validateRequestVars(bool $force = false): void {
 	// a saved layout's event scope on upgrade.
 	if (!in_array((int) get_request_var('status'), [-1, -2, -3, -4, -5], true)) {
 		set_request_var('status', '-1');
+	}
+
+	// Older releases stored -2 for Non-Templated Devices, which is 0 in the multi-select.
+	if ((string) get_nfilter_request_var('template') === '-2') {
+		set_request_var('template', '0');
 	}
 	// ================= input validation =================
 }
