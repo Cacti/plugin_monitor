@@ -82,3 +82,48 @@ it('normalizes numeric device template filters', function ($raw, array $expected
 	'multiple selection' => [[' 1', '2 ', ''], ['1', '2']],
 	'all templates' => ['', []],
 ]);
+
+it('uses the default for a grouping or view that the page does not have', function (string $name, string $value, string $source) {
+	monitor_test_reset_db_mocks();
+	$GLOBALS['__test_user_settings'] = [];
+	$_SESSION['sess_monitor_' . $name] = $value;
+	test_set_request([]);
+
+	if ($source === 'request') {
+		test_set_request([$name => $value]);
+		validateRequestVars();
+	} elseif ($source === 'user setting') {
+		$GLOBALS['__test_user_settings']['monitor_' . $name] = $value;
+		validateRequestVars();
+	} else {
+		test_set_request(['dashboard' => '7']);
+		monitor_test_mock_db('db_fetch_cell_prepared', 'properties', json_encode(['vars' => [$name => $value]]));
+		loadDashboardSettings();
+	}
+
+	$found = [get_request_var($name), $_SESSION['sess_monitor_' . $name]];
+	unset($_SESSION['sess_monitor_' . $name]);
+	$GLOBALS['__test_user_settings'] = [];
+
+	expect($found)->toBe(['default', 'default']);
+})->with([
+	['grouping', 'host'],
+	['grouping', 'footerList'],
+	['grouping', 'whereJoin'],
+	['grouping', 'Tree'],
+	['view', 'List'],
+	['view', 'footerList'],
+	['view', ''],
+])->with(['request', 'user setting', 'dashboard']);
+
+it('keeps every grouping and view that a user or an administrator can choose', function (string $name, array $values) {
+	foreach ($values as $value) {
+		test_set_request([$name => $value]);
+		validateRequestVars();
+
+		expect(get_request_var($name))->toBe($value);
+	}
+})->with([
+	['grouping', ['default', 'tree', 'site', 'template']],
+	'names is a choice in the Settings only' => ['view', ['default', 'list', 'names', 'tiles', 'tilesadt']],
+]);

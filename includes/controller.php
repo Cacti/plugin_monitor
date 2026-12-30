@@ -1305,6 +1305,8 @@ function saveSettings(): void {
  * @return void
  */
 function validateRequestVars(bool $force = false): void {
+	global $monitor_grouping, $monitor_view_type;
+
 	// ================= input validation and session storage =================
 	$filters = [
 		'refresh' => [
@@ -1417,6 +1419,21 @@ function validateRequestVars(bool $force = false): void {
 	// a saved layout's event scope on upgrade.
 	if (!in_array((int) get_request_var('status'), [-1, -2, -3, -4, -5], true)) {
 		set_request_var('status', '-1');
+	}
+
+	// Grouping and View become part of a function name. Anything else, also from
+	// the session, a user setting or a dashboard, falls back to the default.
+	// 'names' is a choice in the Settings only.
+	$known = [
+		'grouping' => array_keys($monitor_grouping),
+		'view'     => [...array_keys($monitor_view_type), 'names'],
+	];
+
+	foreach ($known as $name => $values) {
+		if (!in_array(get_nfilter_request_var($name), $values, true)) {
+			set_request_var($name, 'default');
+			$_SESSION['sess_monitor_' . $name] = 'default';
+		}
 	}
 
 	// Older releases stored -2 for Non-Templated Devices, which is 0 in the multi-select.

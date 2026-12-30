@@ -186,7 +186,7 @@ it('ignores dashboard variables that are not monitor filters', function () {
 	expect(get_request_var('view'))->toBe('list')
 		->and(get_request_var('action'))->toBe('')
 		->and(get_request_var('dashboard'))->toBe('42')
-		->and(get_request_var('id'))->toBe('');
+		->and(get_request_var('id'))->toBe('-1');
 });
 
 it('does not name a dashboard the user cannot remove', function () {

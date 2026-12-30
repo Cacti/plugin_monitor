@@ -107,6 +107,10 @@ if (!function_exists('get_current_page')) {
 	}
 }
 
+// monitor.php fills these before it validates the request.
+$GLOBALS['monitor_grouping']  = array('default' => 'Default', 'tree' => 'Tree', 'site' => 'Site', 'template' => 'Device Template');
+$GLOBALS['monitor_view_type'] = array('default' => 'Default', 'list' => 'List', 'tiles' => 'Tiles', 'tilesadt' => 'Tiles & Time');
+
 if (!function_exists('monitor_test_mock_db')) {
 	function monitor_test_mock_db($fn, $match, $result) {
 		$GLOBALS['__test_db_fixtures'][] = array('fn' => $fn, 'match' => $match, 'result' => $result);
@@ -455,8 +459,11 @@ if (!function_exists('isset_request_var')) {
 
 if (!function_exists('validate_store_request_vars')) {
 	function validate_store_request_vars($filters, $sess_prefix = '') {
-		// Like Cacti, decode a base64-looking regex filter on every validation pass.
+		// Like Cacti, use the default of a variable that the request does not have, and
+		// decode a base64-looking regex filter on every validation pass.
 		foreach ($filters as $name => $options) {
+			$GLOBALS['__test_request'][$name] ??= $options['default'];
+
 			if (($options['filter'] ?? null) !== FILTER_VALIDATE_IS_REGEX || !isset($GLOBALS['__test_request'][$name])) {
 				continue;
 			}
