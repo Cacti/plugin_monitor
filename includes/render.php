@@ -401,18 +401,12 @@ function renderTemplate(): string {
 		$sql_limit = ' LIMIT ' . ($rows * (get_request_var('page') - 1)) . ',' . $rows;
 	}
 
-	// renderWhereJoin() already applies the multi-select template list safely.
-	$sql_template  = 'INNER JOIN host_template AS ht ON h.host_template_id=ht.id ';
-
-	if (get_request_var('template') == -2) {
-		$sql_where .= ($sql_where == '' ? '' : 'AND ') . 'ht.id IS NULL';
-		$sql_template = 'LEFT JOIN host_template AS ht ON h.host_template_id=ht.id ';
-	}
-
+	// renderWhereJoin() already applies the multi-select template list, where 0
+	// is Non-Templated Devices, so keep the devices without a template here.
 	$hosts = db_fetch_assoc("SELECT DISTINCT
 		h.*, ht.name AS host_template_name
 		FROM host AS h
-		$sql_template
+		LEFT JOIN host_template AS ht ON h.host_template_id=ht.id
 		$sql_join
 		$sql_where
 		ORDER BY ht.name, h.description

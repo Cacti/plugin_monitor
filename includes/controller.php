@@ -324,18 +324,26 @@ function getMonitorSound(): string {
  * request after the query is therefore kept rather than overwritten from
  * this request's older view of which hosts are down.
  *
+ * The criticality filter limits the alarm, but a muted host that it hides is
+ * still down and must stay in the list.
+ *
  * @return void
  */
 function findDownHosts(): void {
 	$snapshot = monitorReadMutedHosts();
 	$dhosts   = getHostsDownOrTriggeredByPermission(false);
+	$all_down = get_request_var('crit') > 0 ? getHostsDownOrTriggeredByPermission(false, true) : $dhosts;
+
+	if (cacti_sizeof($all_down)) {
+		unmuteUpNonTriggeredHosts($all_down, $snapshot);
+	} else {
+		clearRecoveredMutedHosts($snapshot);
+	}
 
 	if (cacti_sizeof($dhosts)) {
 		set_request_var('downhosts', 'true');
 
 		if (isset($_SESSION['monitor_muted_hosts'])) {
-			unmuteUpNonTriggeredHosts($dhosts, $snapshot);
-
 			$unmuted_hosts = array_diff($dhosts, $_SESSION['monitor_muted_hosts']);
 
 			if (cacti_sizeof($unmuted_hosts)) {
@@ -348,7 +356,6 @@ function findDownHosts(): void {
 			set_request_var('mute', 'false');
 		}
 	} else {
-		clearRecoveredMutedHosts($snapshot);
 		set_request_var('downhosts', 'false');
 	}
 }
@@ -455,12 +462,17 @@ function monitorSwapMutedHosts(string $expected, string $value): bool {
 }
 
 /**
- * Mute all currently down/triggered hosts for the current user.
+ * Mute all currently down/triggered hosts that the page counts for the current user.
+ *
+ * Hosts that were muted before and are still down stay muted, also when the
+ * criticality filter hides them.
  *
  * @return void
  */
 function muteAllHosts(): void {
-	saveMutedHosts(getHostsDownOrTriggeredByPermission(false));
+	$still_muted = array_intersect($_SESSION['monitor_muted_hosts'] ?? [], getHostsDownOrTriggeredByPermission(false, true));
+
+	saveMutedHosts(array_merge(getHostsDownOrTriggeredByPermission(false), $still_muted));
 	muteUser();
 }
 
@@ -1155,6 +1167,9 @@ function saveSettings(): void {
 		$save_db = false;
 	}
 
+	// monitor.php has validated and decoded this once; the next pass would decode a literal like 'c3cx' again.
+	$rfilter = get_nfilter_request_var('rfilter');
+
 	validateRequestVars();
 
 	if (!$save_db) {
@@ -1227,6 +1242,8 @@ function saveSettings(): void {
 	} else {
 		$vars = [
 			'refresh'  => get_request_var('refresh'),
+			// encoded like the page posts it, because loading a dashboard decodes it
+			'rfilter'  => base64_encode($rfilter),
 			'grouping' => get_request_var('grouping'),
 			'view'     => get_request_var('view'),
 			'rows'     => get_request_var('rows'),
@@ -1288,6 +1305,8 @@ function saveSettings(): void {
  * @return void
  */
 function validateRequestVars(bool $force = false): void {
+	global $monitor_grouping, $monitor_view_type;
+
 	// ================= input validation and session storage =================
 	$filters = [
 		'refresh' => [
@@ -1400,6 +1419,26 @@ function validateRequestVars(bool $force = false): void {
 	// a saved layout's event scope on upgrade.
 	if (!in_array((int) get_request_var('status'), [-1, -2, -3, -4, -5], true)) {
 		set_request_var('status', '-1');
+	}
+
+	// Grouping and View become part of a function name. Anything else, also from
+	// the session, a user setting or a dashboard, falls back to the default.
+	// 'names' is a choice in the Settings only.
+	$known = [
+		'grouping' => array_keys($monitor_grouping),
+		'view'     => [...array_keys($monitor_view_type), 'names'],
+	];
+
+	foreach ($known as $name => $values) {
+		if (!in_array(get_nfilter_request_var($name), $values, true)) {
+			set_request_var($name, 'default');
+			$_SESSION['sess_monitor_' . $name] = 'default';
+		}
+	}
+
+	// Older releases stored -2 for Non-Templated Devices, which is 0 in the multi-select.
+	if ((string) get_nfilter_request_var('template') === '-2') {
+		set_request_var('template', '0');
 	}
 	// ================= input validation =================
 }
@@ -1793,8 +1832,8 @@ function monitorPanelHostInfo(array $host, array $iclasses): string {
 	$body .= monitorPanelRow(__('Device Template', 'monitor'), html_escape($tmpl != '' ? $tmpl : __('None', 'monitor')));
 	$body .= monitorPanelRow(__('Location', 'monitor'), html_escape($host['location'] != '' ? $host['location'] : __('Unspecified', 'monitor')));
 
-	if (isset($host['snmp_sysUptimeInstance']) && $host['snmp_sysUptimeInstance'] > 0) {
-		$body .= monitorPanelRow(__('SNMP Uptime', 'monitor'), html_escape(monitorPrintHostTime($host['snmp_sysUptimeInstance'])));
+	if (isset($host['snmp_sysUpTimeInstance']) && $host['snmp_sysUpTimeInstance'] > 0) {
+		$body .= monitorPanelRow(__('SNMP Uptime', 'monitor'), html_escape(monitorPrintHostTime($host['snmp_sysUpTimeInstance'])));
 	}
 
 	if (isset($host['snmp_sysContact']) && $host['snmp_sysContact'] != '') {
@@ -2018,7 +2057,7 @@ function monitorSyslogRecentForHost(array $host, array $config): ?array {
 	}
 
 	$rows = syslog_db_fetch_assoc_prepared(
-		"SELECT logtime, message
+		"SELECT logtime, logmsg AS message
 		FROM syslog_logs
 		WHERE host = ?
 		AND logtime > DATE_SUB(NOW(), INTERVAL 1 HOUR)

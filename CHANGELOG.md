@@ -7,6 +7,14 @@ installation guidance and source-checked behavior.
 
 * issue#330: Keep the stored uptimes when the recipient settings of a rebooted device cannot be read, so the reboot alert is sent at the next poll
 * issue#328: Keep the stored uptimes when a query for rebooted devices or notification lists fails, so the reboot alert is sent at the next poll
+* issue#332: Keep the notification and reboot history when "Notification/Reboot Log Retention" is "Indefinitely"; it was emptied at every poll. History that was already deleted cannot be restored
+* issue#332: Keep the monitor settings of a device when it is saved from the CLI or from another page or plugin; monitoring was turned off and its criticality, thresholds, notes and icon were cleared. Devices that already lost their settings must be configured again
+* issue#332: Count only down or triggered devices for the alarm when a criticality filter is set; every device of that criticality was counted as down, which started the alarm sound while all devices were up. A muted device that the filter hides stays muted while it is down
+* issue#332: Show devices without a Device Template when the Monitor page is grouped by Device Template. A saved choice of "Non-Templated Devices" from an older release still shows only those devices
+* issue#332: Show no devices on the Monitor page for a tree without devices, and for "Non-Tree Devices" when every device is on a tree. The page stopped with an error, and Cacti then disabled the plugin. If that happened, enable Monitor again under Configuration, Plugins
+* issue#332: Use the default Grouping or View on the Monitor page when the requested or saved value is not known
+* issue#332: Show the SNMP uptime and the syslog messages of the last hour in the device detail
+* issue#332: Save the search filter with a dashboard. Dashboards that are already saved must be saved again to store it
 
 --- 3.1.2 ---
 

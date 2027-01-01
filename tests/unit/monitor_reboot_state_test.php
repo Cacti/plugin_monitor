@@ -120,3 +120,18 @@ it('refreshes the stored uptimes when a rebooted device has no recipient row', f
 		->and(monitor_test_reboot_state_writes('INSERT INTO plugin_monitor_reboot_history'))->toHaveCount(1)
 		->and(monitor_test_reboot_state_writes('REPLACE INTO plugin_monitor_uptime'))->toHaveCount(1);
 });
+
+it('purges the history by its age, and never when it is kept indefinitely', function (string $days, array $expected) {
+	$GLOBALS['__test_config_options'] = ['monitor_log_storage' => $days];
+	monitor_test_mock_db('db_affected_rows', '', 3);
+
+	$purged = purgeEventRecords();
+	$calls  = array_values(array_filter($GLOBALS['__test_db_calls'], static fn ($call) => str_contains($call['sql'], 'DELETE FROM plugin_monitor_')));
+
+	expect(array_column($calls, 'params'))->toEqual($expected)
+		->and($purged)->toBe($expected === [] ? [0, 0] : [3, 3]);
+})->with([
+	'indefinitely' => ['-1', []],
+	'31 days'      => ['31', [[31], [31]]],
+	'not set'      => ['', [[120], [120]]],
+]);

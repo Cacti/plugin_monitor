@@ -13,6 +13,12 @@
  */
 
 beforeAll(function () {
+	if (!function_exists('isempty_request_var')) {
+		function isempty_request_var($name) {
+			return empty($GLOBALS['__test_request'][$name]);
+		}
+	}
+
 	require_once __DIR__ . '/../../setup.php';
 });
 
@@ -95,3 +101,37 @@ it('reads the default monitor state only for a new (unsaved) host', function () 
 	expect(monitor_get_default(-1))->toBe('on');
 	expect(monitor_get_default(5))->toBe('');
 });
+
+it('keeps the monitor settings of a stored device when they are not submitted', function (array $request, array $expected) {
+	$GLOBALS['fa_icons'] = ['server' => ['class' => 'fa fa-server']];
+	test_set_request($request);
+
+	// lib/api_device.php passes a string id from the forms and an integer from the CLI
+	expect(monitor_api_device_save(['id' => '9', 'description' => 'core1']))->toEqual(['id' => '9', 'description' => 'core1'] + $expected);
+})->with([
+	'save from the CLI or another page' => [[], []],
+	'device form, box not checked'      => [
+		['monitor_text' => '', 'monitor_criticality' => '2', 'monitor_warn' => '10', 'monitor_alert' => '20', 'monitor_icon' => ''],
+		['monitor' => '', 'monitor_text' => '', 'monitor_criticality' => '2', 'monitor_warn' => '10', 'monitor_alert' => '20', 'monitor_icon' => ''],
+	],
+	'device form, box checked' => [
+		['monitor' => 'on', 'monitor_text' => 'Call', 'monitor_criticality' => '2', 'monitor_warn' => '10', 'monitor_alert' => '20', 'monitor_icon' => 'server'],
+		['monitor' => 'on', 'monitor_text' => 'Call', 'monitor_criticality' => '2', 'monitor_warn' => '10', 'monitor_alert' => '20', 'monitor_icon' => 'server'],
+	],
+	'one field only' => [['monitor_warn' => '15'], ['monitor_warn' => '15']],
+]);
+
+it('gives a new device the defaults when no monitor field is submitted', function (string $default) {
+	$GLOBALS['__test_config_options']['monitor_new_enabled'] = $default;
+	test_set_request([]);
+
+	expect(monitor_api_device_save(['id' => 0]))->toEqual([
+		'id'                  => 0,
+		'monitor'             => $default,
+		'monitor_text'        => '',
+		'monitor_criticality' => '',
+		'monitor_warn'        => '',
+		'monitor_alert'       => '',
+		'monitor_icon'        => '',
+	]);
+})->with(['on', '']);

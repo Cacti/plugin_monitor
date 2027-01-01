@@ -85,3 +85,18 @@ it('ignores a forged user when updating an owned dashboard', function () {
 	expect($saves)->toHaveCount(1)
 		->and($saves[0]['data']['user_id'])->toBe(5);
 });
+
+it('stores the search filter with the dashboard, and opens the dashboard with it', function (string $rfilter) {
+	test_set_request(['dashboard' => -1, 'name' => 'Core', 'rfilter' => $rfilter]);
+
+	saveSettings();
+
+	$properties = monitor_test_dashboard_saves()[0]['data']['properties'];
+
+	monitor_test_mock_db('db_fetch_cell_prepared', 'FROM plugin_monitor_dashboards', $properties);
+	test_set_request(['dashboard' => '42', 'rfilter' => 'other']);
+
+	loadDashboardSettings();
+
+	expect(get_request_var('rfilter'))->toBe($rfilter);
+})->with(['regex' => 'core.*', 'base64-looking literal' => 'c3cx', 'quotes and accents' => "caf\u{e9} \"1\"", 'empty' => '']);

@@ -255,23 +255,23 @@ function monitorServcheckCounts(): array {
 /**
  * Append an IN-clause fragment to an existing SQL where string.
  *
- * @param string $sql_where  SQL where fragment, updated in place.
- * @param string $sql_join   Join token used between predicates (e.g. AND/OR).
- * @param string $sql_field  Field name to compare with IN list.
- * @param string $sql_data   Comma-delimited values for the IN list.
- * @param string $sql_suffix Optional suffix appended inside predicate.
+ * @param string      $sql_where  SQL where fragment, updated in place.
+ * @param string      $sql_join   Join token used between predicates (e.g. AND/OR).
+ * @param string      $sql_field  Field name to compare with IN list.
+ * @param string|null $sql_data   Comma-delimited values for the IN list. An empty list matches nothing.
+ * @param string      $sql_suffix Optional suffix appended inside predicate.
  *
  * @return void
  */
-function renderGroupConcat(string &$sql_where, string $sql_join, string $sql_field, string $sql_data, string $sql_suffix = ''): void {
-	// Remove empty entries if something was returned
-	if (!empty($sql_data)) {
-		$sql_data = trim(str_replace(',,', ',', $sql_data), ',');
+function renderGroupConcat(string &$sql_where, string $sql_join, string $sql_field, ?string $sql_data, string $sql_suffix = ''): void {
+	$sql_data = trim(str_replace(',,', ',', $sql_data ?? ''), ',');
 
-		if (!empty($sql_data)) {
-			$sql_where .= ($sql_where != '' ? $sql_join : '') . "($sql_field IN($sql_data) $sql_suffix)";
-		}
+	// GROUP_CONCAT() gives NULL when no row matches; no device has the id 0
+	if ($sql_data == '') {
+		$sql_data = '0';
 	}
+
+	$sql_where .= ($sql_where != '' ? $sql_join : '') . "($sql_field IN($sql_data) $sql_suffix)";
 }
 
 /**
@@ -533,11 +533,12 @@ function monitorDevicePermissionSql(bool $reset = false): string {
 /**
  * Return host ids that are down/triggered and visible to current user.
  *
- * @param bool $prescan Whether to use prescan severity threshold.
+ * @param bool $prescan           Whether to use prescan severity threshold.
+ * @param bool $all_criticalities Whether to ignore the criticality filter of the page.
  *
  * @return array
  */
-function getHostsDownOrTriggeredByPermission(bool $prescan): array {
+function getHostsDownOrTriggeredByPermission(bool $prescan, bool $all_criticalities = false): array {
 	global $render_style;
 	$PreScanValue = 2;
 
@@ -547,11 +548,7 @@ function getHostsDownOrTriggeredByPermission(bool $prescan): array {
 
 	$result = [];
 
-	if (get_request_var('crit') > 0) {
-		$sql_add_where = 'monitor_criticality >= ' . get_request_var('crit');
-	} else {
-		$sql_add_where = '';
-	}
+	$sql_add_where = '';
 
 	if (get_request_var('grouping') == 'tree') {
 		if (get_request_var('tree') > 0) {
@@ -595,6 +592,10 @@ function getHostsDownOrTriggeredByPermission(bool $prescan): array {
 		AND h.deleted = ''
 		AND ((h.status < " . $PreScanValue . ' AND (h.availability_method > 0 OR h.snmp_version > 0)) ' .
 	($sql_add_where != '' ? ' OR (' . $sql_add_where . '))' : ')');
+
+	if (!$all_criticalities && get_request_var('crit') > 0) {
+		$sql_where .= ' AND h.monitor_criticality >= ' . get_request_var('crit');
+	}
 
 	// do a quick loop through to pull the hosts that are down
 	$hosts = get_allowed_devices($sql_where);

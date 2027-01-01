@@ -1045,6 +1045,11 @@ function purgeEventRecords(): array {
 		$days = 120;
 	}
 
+	// -1 is 'Indefinitely'
+	if ($days < 0) {
+		return [0, 0];
+	}
+
 	db_execute_prepared(
 		'DELETE FROM plugin_monitor_notify_history
         WHERE notification_time < FROM_UNIXTIME(UNIX_TIMESTAMP() - (? * 86400))',
